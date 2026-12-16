@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>USEF — Uzbekistan Science and Engineering Fair</title>
+<meta name="description" content="USEF — 9–11-sinf o‘quvchilari uchun milliy ilmiy-tadqiqot va muhandislik yarmarkasi. Arizalar 2027-yil 3-yanvargacha qabul qilinadi.">
+<meta name="theme-color" content="#0b0f0d">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500&family=Manrope:wght@400;500;600&family=Unbounded:wght@300;400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- ================= HEADER ================= -->
+<header class="hdr" id="hdr" data-theme="dark">
+  <a class="brand" href="#top" aria-label="USEF — bosh sahifa">
+    <svg class="brand__mark" viewBox="0 0 48 48" aria-hidden="true">
+      <circle cx="24" cy="24" r="21" fill="none" stroke="currentColor" stroke-width="2.6"/>
+      <path d="M5 20c6-5 11-5 16-1s11 4 17-1" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      <path d="M4 27c7-5 13-5 18-1s11 4 18-1" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      <path d="M7 34c6-4 11-4 16-1s10 3 15-1" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      <circle cx="38.8" cy="9.2" r="3.6" fill="currentColor"/>
+    </svg>
+    <span class="brand__name">Uzbekistan Science<br>&amp; Engineering Fair</span>
+  </a>
+  <div class="hdr__now" aria-live="polite"><i class="dot"></i><span>BO‘LIM:</span> <b id="hdrSection">BOSH SAHIFA</b></div>
+  <nav class="hdr__nav" aria-label="Asosiy menyu">
+    <div><a href="#intro"><em>01</em> G‘OYA</a><a href="#tracks"><em>02</em> YO‘NALISHLAR</a></div>
+    <div><a href="#timeline"><em>03</em> MUDDATLAR</a><a href="#participate"><em>04</em> ISHTIROK</a></div>
+    <div><a href="#judging"><em>05</em> BAHOLASH</a><a href="#prizes"><em>06</em> MUKOFOTLAR</a></div>
+    <div><a href="#partners"><em>07</em> HAMKORLAR</a><a href="#faq"><em>08</em> SAVOLLAR</a></div>
+  </nav>
+  <a class="hdr__cta js-register" href="#register">RO‘YXATDAN O‘TISH <span class="plus">+</span></a>
+  <button class="hdr__menu" id="menuBtn" aria-expanded="false" aria-controls="mnav">MENYU <span class="plus">+</span></button>
+</header>
+
+<div class="mnav" id="mnav" hidden>
+  <a href="#intro"><em>01</em> G‘oya</a>
+  <a href="#tracks"><em>02</em> Yo‘nalishlar</a>
+  <a href="#timeline"><em>03</em> Muddatlar</a>
+  <a href="#participate"><em>04</em> Ishtirok</a>
+  <a href="#judging"><em>05</em> Baholash</a>
+  <a href="#prizes"><em>06</em> Mukofotlar</a>
+  <a href="#partners"><em>07</em> Hamkorlar</a>
+  <a href="#faq"><em>08</em> Savollar</a>
+  <a class="mnav__cta js-register" href="#register">Ro‘yxatdan o‘tish +</a>
+</div>
+
+<main id="top">
+
+<!-- ================= HERO ================= -->
+<section class="hero grain" data-theme="dark" data-label="BOSH SAHIFA">
+  <div class="hero__photo"><img src="images/hero.jpg" alt="" onerror="this.parentNode.remove()"></div>
+  <canvas class="fx" id="fxHero" aria-hidden="true"></canvas>
+
+  <div class="hero__marks" aria-hidden="true">
+    <span class="sq"></span><span class="crs">+</span><span class="crs">+</span>
+  </div>
+  <div class="hero__coords mono" aria-hidden="true">
+    <span>FIG. 00 — TOSHKENT</span>
+    <span>41.2995° N · 69.2401° E</span>
+  </div>
+
+  <div class="hero__body">
+    <p class="hero__kicker mono">MILLIY ILMIY-TADQIQOT VA MUHANDISLIK YARMARKASI · 9–11-SINFLAR</p>
+    <p class="hero__tag">Ilm. Muhandislik. Kashfiyot. <span class="hatch" aria-hidden="true"></span></p>
+    <div class="hero__deadline">
+      <span class="mono small">ARIZALAR QABUL QILINISHI YAKUNLANISHIGA</span>
+      <span class="mono hero__clock" data-countdown="inline">—</span>
+    </div>
+    <a class="pill pill--light js-register" href="#register"><span>Ro‘yxatdan o‘tish<br><small>3-yanvargacha</small></span><b>+</b></a>
+  </div>
+
+  <h1 class="wordmark" aria-label="USEF">
+    <span>USEF</span><sup class="mono">’27</sup>
+  </h1>
+
+  <div class="reticle" id="reticle" aria-hidden="true">
+    <i></i><i></i><i></i><i></i>
+    <span class="mono" id="reticleTxt"></span>
+  </div>
+</section>
+
+<!-- ================= 01 INTRO (+ numbers) ================= -->
+<section class="intro" id="intro" data-theme="light" data-label="G‘OYA">
+  <div class="wrap">
+    <div class="sec-tag"><span class="box mono">BO‘LIM 01</span><span class="hatch"></span><span class="mono">KIRISH</span></div>
+
+    <div class="intro__grid">
+      <p class="statement" data-reveal>KASHFIYOT SINFXONADAN BOSHLANADI.</p>
+      <div class="intro__copy" data-reveal>
+        <div class="node"><i></i></div>
+        <p class="lead-caps">USEF — O‘ZBEKISTON BO‘YLAB 9–11-SINF O‘QUVCHILARINING MUSTAQIL ILMIY IZLANISHLARI VA MUHANDISLIK ISHLANMALARI UCHUN MILLIY MAYDON.</p>
+        <p class="muted">Yarmarka iqtidorli o‘quvchilarni ilmiy izlanishga, muhandislik yechimlarini ishlab chiqishga va o‘z natijalarini akademik ekspertlar oldida himoya qilishga chorlaydi. Bu yerda tayyor ma’lumotni jamlash emas — muallifning mustaqil hissasi, tadqiqot metodologiyasi, dalillar va o‘z ishini chuqur tushunishi baholanadi.</p>
+        <a class="pill" href="#participate"><span>Ishtirok etish<br>tartibi bilan tanishing</span><b>+</b></a>
+      </div>
+    </div>
+
+    <div class="stats__row">
+      <div class="stats__intro"><div class="node"><i></i></div><p>USEF<br>raqamlarda;</p></div>
+      <div class="stat"><b class="mono" data-count="100">0</b><span>loyiha finalga saralanadi</span></div>
+      <div class="stat"><b class="mono" data-count="6">0</b><span>ilmiy yo‘nalish</span></div>
+      <div class="stat"><b class="mono">1–3</b><span>kishilik jamoa yoki yakka tartibda</span></div>
+      <div class="stat"><b class="mono"><span data-count="1000" data-format="space">0</span>+</b><span>o‘quvchi kutilmoqda, hududiy saralashsiz</span></div>
+      <div class="stat"><b class="mono">20+</b><span>hakam va ekspert</span></div>
+    </div>
+
+    <div class="collage" data-reveal>
+      <div class="collage__label mono"><i class="dot"></i> ILMNI KASHF ET <span class="rule"></span></div>
+      <figure class="collage__big">
+        <img src="images/intro-landscape.jpg" alt="" onerror="this.remove()">
+        <canvas class="fx" id="fxCollage" aria-hidden="true"></canvas>
+        <figcaption class="mono">FIG. 01</figcaption>
+      </figure>
+      <figure class="collage__inset">
+        <span class="mono tl">NAMUNA</span><span class="mono tr">NAMUNA</span><span class="mono bl">NAMUNA</span>
+        <div class="collage__img"><img src="images/intro-lab.jpg" alt="Mikroskop" onerror="this.closest('.collage__inset').classList.add('no-img')"></div>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 02 TRACKS ================= -->
+<section class="tracks" id="tracks" data-theme="dark" data-label="YO‘NALISHLAR">
+  <div class="tracks__head wrap">
+    <div class="sec-tag sec-tag--inv"><span class="box mono">BO‘LIM 02</span><span class="hatch"></span><span class="mono">6 YO‘NALISH</span></div>
+    <h2 class="display">Oltita yo‘nalish.<br>Bitta savol: <em>sen nimani kashf etasan?</em></h2>
+  </div>
+
+  <div class="tracks__tabs" role="tablist" aria-label="Yo‘nalishlar">
+    <button role="tab" id="trkT1" aria-controls="trk1" aria-selected="true" tabindex="0" style="--b:#1cc4e0"><em>01</em>MATEMATIKA</button>
+    <button role="tab" id="trkT2" aria-controls="trk2" aria-selected="false" tabindex="-1" style="--b:#ff5a1f"><em>02</em>FIZIKA · KIMYO</button>
+    <button role="tab" id="trkT3" aria-controls="trk3" aria-selected="false" tabindex="-1" style="--b:#78e02a"><em>03</em>BIOLOGIYA · TIBBIYOT</button>
+    <button role="tab" id="trkT4" aria-controls="trk4" aria-selected="false" tabindex="-1" style="--b:#ffad1a"><em>04</em>MUHANDISLIK · ENERGETIKA</button>
+    <button role="tab" id="trkT5" aria-controls="trk5" aria-selected="false" tabindex="-1" style="--b:#8a5cff"><em>05</em>KOMPYUTER FANLARI · SI</button>
+    <button role="tab" id="trkT6" aria-controls="trk6" aria-selected="false" tabindex="-1" style="--b:#ff3d9a"><em>06</em>IJTIMOIY FANLAR · IQTISOD</button>
+  </div>
+
+  <div class="tracks__stage">
+  <article class="track grain is-on" id="trk1" role="tabpanel" aria-labelledby="trkT1" style="--a:#062a3b;--b:#1cc4e0" data-label="MATEMATIKA">
+    <canvas class="fx" data-fx="Contours" aria-hidden="true"></canvas>
+    <div class="track__in">
+      <div class="track__media"><span class="mono tl">FIG. 2.1</span><span class="mono br">01 / 06</span><div class="duo"><img src="images/track-1.jpg" alt="" onerror="this.closest('.track__media').classList.add('no-img');this.parentNode.remove()"></div></div>
+      <div class="track__text">
+        <span class="mono track__no">YO‘NALISH 01</span>
+        <h3 class="track__title mono">MATEMATIKA</h3>
+        <p class="track__lead">Raqamlar ortidagi qonuniyatni toping va isbotlang.</p>
+        <ul class="chips"><li>Nazariy va amaliy matematika</li><li>Matematik modellashtirish</li><li>Statistika</li><li>Optimallashtirish</li><li>Matematik tahlil</li></ul>
+      </div>
+    </div>
+  </article>
+
+  <article class="track grain" id="trk2" role="tabpanel" aria-labelledby="trkT2" style="--a:#3b0e02;--b:#ff5a1f" data-label="FIZIKA VA KIMYO">
+    <canvas class="fx" data-fx="Waves" aria-hidden="true"></canvas>
+    <div class="track__in">
+      <div class="track__media"><span class="mono tl">FIG. 2.2</span><span class="mono br">02 / 06</span><div class="duo"><img src="images/track-2.jpg" alt="" onerror="this.closest('.track__media').classList.add('no-img');this.parentNode.remove()"></div></div>
+      <div class="track__text">
+        <span class="mono track__no">YO‘NALISH 02</span>
+        <h3 class="track__title mono">FIZIKA VA KIMYO</h3>
+        <p class="track__lead">Materiya qanday ishlaydi — tajriba bilan ko‘rsating.</p>
+        <ul class="chips"><li>Fizik hodisalar</li><li>Materiallar</li><li>Kimyoviy jarayonlar</li><li>Eksperimental tadqiqotlar</li><li>Nazariy tadqiqotlar</li></ul>
+      </div>
+    </div>
+  </article>
+
+  <article class="track grain" id="trk3" role="tabpanel" aria-labelledby="trkT3" style="--a:#0c2a06;--b:#78e02a" data-label="BIOLOGIYA VA TIBBIYOT">
+    <canvas class="fx" data-fx="Roots" aria-hidden="true"></canvas>
+    <div class="track__in">
+      <div class="track__media"><span class="mono tl">FIG. 2.3</span><span class="mono br">03 / 06</span><div class="duo"><img src="images/track-3.jpg" alt="" onerror="this.closest('.track__media').classList.add('no-img');this.parentNode.remove()"></div></div>
+      <div class="track__text">
+        <span class="mono track__no">YO‘NALISH 03</span>
+        <h3 class="track__title mono">BIOLOGIYA VA TIBBIYOT</h3>
+        <p class="track__lead">Hayot tizimlarini o‘rganing, sog‘liqni asrash yo‘llarini izlang.</p>
+        <ul class="chips"><li>Biologik tizimlar</li><li>Genetika</li><li>Ekologik-biologik tadqiqotlar</li><li>Sog‘liqni saqlash</li><li>Tibbiyot</li></ul>
+      </div>
+    </div>
+  </article>
+
+  <article class="track grain" id="trk4" role="tabpanel" aria-labelledby="trkT4" style="--a:#2e1a00;--b:#ffad1a" data-label="MUHANDISLIK VA ENERGETIKA">
+    <canvas class="fx" data-fx="Circuits" aria-hidden="true"></canvas>
+    <div class="track__in">
+      <div class="track__media"><span class="mono tl">FIG. 2.4</span><span class="mono br">04 / 06</span><div class="duo"><img src="images/track-4.jpg" alt="" onerror="this.closest('.track__media').classList.add('no-img');this.parentNode.remove()"></div></div>
+      <div class="track__text">
+        <span class="mono track__no">YO‘NALISH 04</span>
+        <h3 class="track__title mono">MUHANDISLIK VA ENERGETIKA</h3>
+        <p class="track__lead">G‘oyani ishlaydigan prototipga aylantiring.</p>
+        <ul class="chips"><li>Muhandislik yechimlari</li><li>Qurilmalar</li><li>Prototiplar</li><li>Energiya samaradorligi</li><li>Qayta tiklanuvchi energiya</li></ul>
+      </div>
+    </div>
+  </article>
+
+  <article class="track grain" id="trk5" role="tabpanel" aria-labelledby="trkT5" style="--a:#170842;--b:#8a5cff" data-label="KOMPYUTER FANLARI VA SI">
+    <canvas class="fx" data-fx="Neural" aria-hidden="true"></canvas>
+    <div class="track__in">
+      <div class="track__media"><span class="mono tl">FIG. 2.5</span><span class="mono br">05 / 06</span><div class="duo"><img src="images/track-5.jpg" alt="" onerror="this.closest('.track__media').classList.add('no-img');this.parentNode.remove()"></div></div>
+      <div class="track__text">
+        <span class="mono track__no">YO‘NALISH 05</span>
+        <h3 class="track__title mono">KOMPYUTER FANLARI VA SUN’IY INTELLEKT</h3>
+        <p class="track__lead">Algoritm yozing. Ma’lumotdan ma’no chiqaring.</p>
+        <ul class="chips"><li>Dasturiy ta’minot</li><li>Algoritmlar</li><li>Ma’lumotlar tahlili</li><li>Mashinaviy o‘qitish</li><li>Sun’iy intellekt</li></ul>
+      </div>
+    </div>
+  </article>
+
+  <article class="track grain" id="trk6" role="tabpanel" aria-labelledby="trkT6" style="--a:#3d0526;--b:#ff3d9a" data-label="IJTIMOIY FANLAR VA IQTISODIYOT">
+    <canvas class="fx" data-fx="Flow" aria-hidden="true"></canvas>
+    <div class="track__in">
+      <div class="track__media"><span class="mono tl">FIG. 2.6</span><span class="mono br">06 / 06</span><div class="duo"><img src="images/track-6.jpg" alt="" onerror="this.closest('.track__media').classList.add('no-img');this.parentNode.remove()"></div></div>
+      <div class="track__text">
+        <span class="mono track__no">YO‘NALISH 06</span>
+        <h3 class="track__title mono">IJTIMOIY FANLAR VA IQTISODIYOT</h3>
+        <p class="track__lead">Jamiyatni dalillar bilan tushuning va yechim taklif qiling.</p>
+        <ul class="chips"><li>Iqtisodiy jarayonlar</li><li>Ijtimoiy va xulq-atvor jarayonlari</li><li>Empirik tadqiqotlar</li><li>Ijtimoiy muammolar tahlili</li><li>Amaliy takliflar</li></ul>
+      </div>
+    </div>
+  </article>
+  </div>
+</section>
+
+<!-- ================= 03 TIMELINE ================= -->
+<section class="timeline" id="timeline" data-theme="light" data-label="MUDDATLAR">
+  <div class="wrap">
+    <div class="sec-tag"><span class="box mono">BO‘LIM 03</span><span class="hatch"></span><span class="mono">BOSQICHLAR</span></div>
+    <h2 class="display">Beshta bosqich.<br>Bir oydan kamroq vaqt.</h2>
+    <ol class="stages">
+      <li data-from="2026-12-08" data-to="2027-01-03"><span class="mono st-no">I</span><b class="mono st-date">08.12.2026</b><h3>E’lon va ro‘yxatdan o‘tish</h3><p>Shartlar, yo‘nalishlar va muddatlar Ofis hamda hamkorlarning kanallarida e’lon qilinadi.</p></li>
+      <li data-from="2026-12-08" data-to="2027-01-03"><span class="mono st-no">II</span><b class="mono st-date">→ 03.01.2027</b><h3>Arizalarni qabul qilish</h3><p>Ilmiy ish va talab etilgan materiallar onlayn shaklda topshiriladi.</p></li>
+      <li data-from="2027-01-04" data-to="2027-01-05"><span class="mono st-no">III</span><b class="mono st-date">05.01.2027</b><h3>Dastlabki saralash</h3><p>Yakuniy bosqichga o‘tgan 100 ta loyiha ro‘yxati e’lon qilinadi.</p></li>
+      <li data-from="2027-01-09" data-to="2027-01-10"><span class="mono st-no">IV</span><b class="mono st-date">09–10.01.2027</b><h3>Yakuniy tanlov</h3><p>INNO Technoparkda ikki kunlik oflayn final: loyiha taqdimoti va hakamlar bilan suhbat.</p></li>
+      <li data-from="2027-01-10" data-to="2027-01-10"><span class="mono st-no">V</span><b class="mono st-date">FINAL YAKUNIDA</b><h3>G‘oliblarni taqdirlash</h3><p>Ballar umumlashtiriladi, sovrindorlar va «Eng yaxshi taqdimot» g‘olibi aniqlanadi.</p></li>
+    </ol>
+    <p class="note mono">* Tashkiliy zarurat yuzaga kelsa, muddatlarga Ofis tomonidan aniqlik kiritilishi mumkin.</p>
+  </div>
+</section>
+
+<!-- ================= 04 PARTICIPATE ================= -->
+<section class="participate grain" id="participate" data-theme="dark" data-label="ISHTIROK">
+  <div class="wrap">
+    <div class="sec-tag sec-tag--inv"><span class="box mono">BO‘LIM 04</span><span class="hatch"></span><span class="mono">ISHTIROK TARTIBI</span></div>
+    <div class="part__grid">
+      <div>
+        <h2 class="display">Kim qatnasha oladi?</h2>
+        <p class="lead">O‘zbekistondagi umumiy o‘rta, ixtisoslashtirilgan, nodavlat va boshqa ta’lim tashkilotlarining <b>9–11-sinf o‘quvchilari</b>.</p>
+        <div class="team">
+          <div class="team__dots" aria-hidden="true"><i></i><i class="o"></i><i class="o"></i></div>
+          <p><b>Yakka tartibda</b> yoki <b>3 nafargacha</b> o‘quvchidan iborat jamoa bo‘lib.</p>
+        </div>
+      </div>
+      <ol class="steps">
+        <li><span class="mono">01</span><p>Belgilangan muddatda <b>onlayn ro‘yxatdan o‘ting</b>.</p></li>
+        <li><span class="mono">02</span><p>Tadqiqot yoki muhandislik loyihangiz tavsifi va materiallarni <b>elektron shaklda topshiring</b>.</p></li>
+        <li><span class="mono">03</span><p>Tanlov komissiyasi ishlarni dastlabki mezonlar asosida <b>ko‘rib chiqadi</b>.</p></li>
+        <li><span class="mono">04</span><p>Saralash natijasida <b>100 ta loyiha</b> finalga o‘tadi va ro‘yxat e’lon qilinadi.</p></li>
+        <li><span class="mono">05</span><p>Finalchilar <b>INNO Technopark</b>da loyihasini taqdim etadi va hakamlar savollariga javob beradi.</p></li>
+      </ol>
+    </div>
+
+    <details class="req-d" id="reqD">
+      <summary class="mono">LOYIHAGA QO‘YILADIGAN TALABLAR <b>+</b></summary>
+      <div class="req">
+      <ul>
+        <li>Muallif yoki jamoaning <b>mustaqil</b> ilmiy yoki muhandislik faoliyatiga asoslangan bo‘lishi</li>
+        <li>Aniq <b>tadqiqot savoli</b>, muammo yoki muhandislik ehtiyojini belgilashi</li>
+        <li>Metodologiya, ma’lumotlar, tajriba yoki sinovlar va natijalar <b>izchil bayon</b> etilishi</li>
+        <li>Xulosalar taqdim etilgan <b>dalillar</b> va natijalarga mos bo‘lishi</li>
+        <li>Mualliflik, manbalardan foydalanish va <b>akademik halollik</b> qoidalariga rioya etilishi</li>
+        <li>Natijalar, <b>cheklovlar</b> va kelgusidagi rivojlantirish imkoniyatlari tushuntirilishi</li>
+      </ul>
+      <div class="warn">
+        <span class="mono">DIQQAT</span>
+        <p>Faqat adabiyotlar sharhi, internetdan jamlangan ma’lumot, tayyor mahsulot namoyishi yoki mustaqil hissasi ko‘rsatilmagan ishlar talablarga javob bermasligi mumkin. Inson ishtirokchilari, hayvonlar, biologik materiallar yoki xavfli jarayonlar bilan bog‘liq tadqiqotlarda qonunchilik, xavfsizlik va etik talablarga rioya etilishi shart.</p>
+      </div>
+      <p class="note mono">* Ariza shakli, ish hajmi, taqdimot formati, qabul qilinadigan tillar va topshirish platformasi tanlov e’lonida belgilanadi.</p>
+      </div>
+    </details>
+  </div>
+</section>
+
+<!-- ================= 05 JUDGING ================= -->
+<section class="judging" id="judging" data-theme="light" data-label="BAHOLASH">
+  <div class="wrap">
+    <div class="sec-tag"><span class="box mono">BO‘LIM 05</span><span class="hatch"></span><span class="mono">MEZONLAR</span></div>
+    <div class="judge__head">
+      <h2 class="mono-display mono-display--sm"><span data-count="100">0</span> BALL</h2>
+      <p class="lead">Baholash tizimi Regeneron ISEF <i>Grand Award Judging Criteria</i> mezonlari asosida ishlab chiqilgan. Ilmiy-tadqiqot va muhandislik loyihalari alohida baholanadi.</p>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" aria-controls="jA" id="tA" class="mono">A · ILMIY-TADQIQOT LOYIHASI</button>
+      <button role="tab" aria-selected="false" aria-controls="jB" id="tB" class="mono">B · MUHANDISLIK LOYIHASI</button>
+    </div>
+
+    <div class="score" id="jA" role="tabpanel" aria-labelledby="tA">
+      <div class="score__row" style="--v:10"><span class="mono">01</span><p>Tadqiqot savolining aniqligi, maqsadi va ilmiy ahamiyati</p><div class="bar"><i></i></div><b class="mono">10</b></div>
+      <div class="score__row" style="--v:15"><span class="mono">02</span><p>Tadqiqot dizayni va metodologiyasining asoslanganligi</p><div class="bar"><i></i></div><b class="mono">15</b></div>
+      <div class="score__row" style="--v:20"><span class="mono">03</span><p>Ma’lumotlarni yig‘ish, tahlil qilish va talqin etish sifati</p><div class="bar"><i></i></div><b class="mono">20</b></div>
+      <div class="score__row" style="--v:20"><span class="mono">04</span><p>Ijodkorlik, yangilik va ehtimoliy amaliy/ilmiy ta’sir</p><div class="bar"><i></i></div><b class="mono">20</b></div>
+      <div class="score__row" style="--v:35"><span class="mono">05</span><p>Taqdimot va suhbat <small>poster/ko‘rgazma — 10 · hakamlar bilan suhbat — 25</small></p><div class="bar bar--split"><i></i><i></i></div><b class="mono">35</b></div>
+    </div>
+
+    <div class="score" id="jB" role="tabpanel" aria-labelledby="tB" hidden>
+      <div class="score__row" style="--v:10"><span class="mono">01</span><p>Muhandislik muammosi va ehtiyojning aniqligi</p><div class="bar"><i></i></div><b class="mono">10</b></div>
+      <div class="score__row" style="--v:15"><span class="mono">02</span><p>Muqobil yechimlarni o‘rganish, loyihalash va metodologiya</p><div class="bar"><i></i></div><b class="mono">15</b></div>
+      <div class="score__row" style="--v:20"><span class="mono">03</span><p>Prototip yaratish, sinovdan o‘tkazish va natijalarni tekshirish</p><div class="bar"><i></i></div><b class="mono">20</b></div>
+      <div class="score__row" style="--v:20"><span class="mono">04</span><p>Ijodkorlik, yangilik va ehtimoliy amaliy/ilmiy ta’sir</p><div class="bar"><i></i></div><b class="mono">20</b></div>
+      <div class="score__row" style="--v:35"><span class="mono">05</span><p>Taqdimot va suhbat <small>poster/ko‘rgazma — 10 · hakamlar bilan suhbat — 25</small></p><div class="bar bar--split"><i></i><i></i></div><b class="mono">35</b></div>
+    </div>
+
+    <div class="focus">
+      <h3 class="mono">HAKAMLAR ALOHIDA E’TIBOR BERADI</h3>
+      <ul>
+        <li>Loyiha ustida mustaqil ishlaganlik darajasi</li>
+        <li>Qo‘llangan usullarni tushunish</li>
+        <li>Natija va xulosalarning ishonchliligi</li>
+        <li>Loyiha cheklovlarini anglash</li>
+        <li>Jamoada har bir a’zoning hissasi</li>
+      </ul>
+      <p class="jury-note"><b class="mono">20+</b> Hakamlar hay’ati — oliy ta’lim muassasalari professor-o‘qituvchilari, ilmiy xodimlar va soha mutaxassislari. Manfaatlar to‘qnashuvi bo‘lgan loyihani hakam baholamaydi.</p>
+      <p class="note mono">* Kompyuter fanlari va SI, ijtimoiy fanlar va iqtisodiyot loyihalari mazmuniga qarab tegishli mezonlar asosida baholanadi. USEF hozirda ISEF bilan rasmiy affiliatsiyaga ega emas; bu istiqboldagi maqsad.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 06 PRIZES ================= -->
+<section class="prizes grain" id="prizes" data-theme="dark" data-label="MUKOFOTLAR">
+  <canvas class="fx" id="fxPrizes" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <div class="sec-tag sec-tag--inv"><span class="box mono">BO‘LIM 06</span><span class="hatch"></span><span class="mono">MUKOFOTLAR</span></div>
+    <h2 class="display">Sovrin — jamoaning<br><em>har bir a’zosiga.</em></h2>
+    <div class="podium">
+      <div class="prize prize--1" data-reveal><span class="mono">1-O‘RIN</span><b class="mono">01</b><h3>MacBook</h3><p>har bir jamoa a’zosiga</p></div>
+      <div class="prize prize--2" data-reveal><span class="mono">2-O‘RIN</span><b class="mono">02</b><h3>Planshet</h3><p>har bir jamoa a’zosiga</p></div>
+      <div class="prize prize--3" data-reveal><span class="mono">3-O‘RIN</span><b class="mono">03</b><h3>Smartfon</h3><p>har bir jamoa a’zosiga</p></div>
+    </div>
+    <div class="special" data-reveal>
+      <span class="box mono">MAXSUS NOMINATSIYA</span>
+      <h3>«Eng yaxshi taqdimot»</h3>
+      <p>Hakamlar hay’atining ko‘pchilik ovozi bilan aniqlanadi va jamoa nomidan taqdimot qilgan bitta ishtirokchiga beriladi.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 08 FAQ ================= -->
+<section class="faq" id="faq" data-theme="light" data-label="SAVOLLAR">
+  <div class="wrap">
+    <div class="sec-tag"><span class="box mono">BO‘LIM 08</span><span class="hatch"></span><span class="mono">FAQ</span></div>
+    <h2 class="display">Ko‘p beriladigan savollar</h2>
+    <div class="qa">
+      <details><summary>Kimlar ishtirok eta oladi?<b>+</b></summary><p>O‘zbekistondagi umumiy o‘rta, ixtisoslashtirilgan, nodavlat va boshqa ta’lim tashkilotlarining 9–11-sinf o‘quvchilari.</p></details>
+      <details><summary>Jamoa necha kishidan iborat bo‘lishi mumkin?<b>+</b></summary><p>Kamida 1 nafar, ko‘pi bilan 3 nafar. Ya’ni yakka tartibda ham, 2–3 kishilik jamoa bo‘lib ham qatnashish mumkin.</p></details>
+      <details><summary>Hududiy saralash bosqichi bormi?<b>+</b></summary><p>Yo‘q. Barcha ishtirokchilar yagona onlayn ro‘yxatdan o‘tish va saralash jarayonida qatnashadi.</p></details>
+      <details><summary>Final qachon va qayerda bo‘ladi?<b>+</b></summary><p>2027-yil 9–10-yanvar kunlari Toshkent shahridagi INNO Technoparkda, oflayn shaklda.</p></details>
+      <details><summary>Loyihani qaysi tilda topshirish mumkin?<b>+</b></summary><p>Qabul qilinadigan tillar (o‘zbek, rus yoki ingliz), yakuniy taqdimot tili va texnik format tanlov e’lonida alohida belgilanadi.</p></details>
+      <details><summary>Qanday ishlar talablarga javob bermaydi?<b>+</b></summary><p>Faqat adabiyotlar sharhi, internetdan olingan ma’lumotlarni jamlash, tayyor mahsulot namoyishi yoki muallifning mustaqil hissasi ko‘rsatilmagan ishlar talablarga javob bermasligi mumkin.</p></details>
+      <details><summary>Tadqiqotda odamlar yoki hayvonlar ishtirok etsa-chi?<b>+</b></summary><p>Inson ishtirokchilari, hayvonlar, biologik materiallar yoki xavfli jarayonlar bilan bog‘liq tadqiqotlarda qonunchilik, xavfsizlik va etik talablarga rioya etilishi shart.</p></details>
+      <details><summary>Ballar teng bo‘lsa-chi?<b>+</b></summary><p>Hakamlar hay’ati loyiha sifati va mualliflarning suhbatdagi javoblarini inobatga olib qaror qabul qiladi.</p></details>
+    </div>
+  </div>
+</section>
+
+<!-- ================= REGISTER CTA ================= -->
+<section class="cta grain" id="register" data-theme="dark" data-label="RO‘YXATDAN O‘TISH">
+  <canvas class="fx" id="fxCta" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <span class="box mono">RO‘YXATDAN O‘TISH OCHIQ</span>
+    <h2 class="cta__title">Kashfiyotingizni<br>mamlakatga ko‘rsating.</h2>
+    <p class="mono cta__clock" data-countdown="inline">—</p>
+    <a class="pill pill--light pill--xl" id="registerLink" href="#register"><span>Ariza topshirish<br><small>3-yanvar, 2027 gacha</small></span><b>+</b></a>
+  </div>
+</section>
+
+</main>
+
+<footer class="ftr">
+  <div class="wrap ftr__grid">
+    <div>
+      <p class="ftr__word">USEF</p>
+      <p class="muted">Uzbekistan Science and Engineering Fair — O‘zbekiston fan va muhandislik yarmarkasi.</p>
+    </div>
+    <nav class="ftr__nav mono" aria-label="Pastki menyu">
+      <a href="#tracks">Yo‘nalishlar</a><a href="#timeline">Muddatlar</a><a href="#participate">Ishtirok</a>
+      <a href="#judging">Baholash</a><a href="#prizes">Mukofotlar</a><a href="#faq">Savollar</a>
+    </nav>
+    <div class="ftr__org" id="partners">
+      <div><span class="mono small">TASHKILOTCHI</span><p>O‘zbekiston Respublikasi Oliy ta’lim, fan va innovatsiyalar vazirligi huzuridagi Yoshlarning innovatsion tashabbuslarini qo‘llab-quvvatlash ofisi</p></div>
+      <div><span class="mono small">HAMKORLAR</span><ul><li>Ivybek</li><li>Ziyo Zukko School</li><li>Sehriyo School</li></ul></div>
+    </div>
+    <p class="note mono ftr__legal">Baholash mezonlari Society for Science tomonidan e’lon qilingan Regeneron ISEF materiallari asosida moslashtirilgan. Bu USEFning ISEF bilan rasmiy affiliatsiyasi mavjudligini anglatmaydi.</p>
+  </div>
+</footer>
+
+<a class="mbar js-register" id="mbar" href="#register" tabindex="-1" aria-hidden="true"><span><b>Ro‘yxatdan o‘tish</b><small class="mono" data-countdown="inline">—</small></span><i>+</i></a>
+
+<script src="js/patterns.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

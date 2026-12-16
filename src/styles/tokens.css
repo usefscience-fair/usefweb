@@ -1,0 +1,21 @@
+/* USEF design tokens — shared by the landing page and the cabinet */
+:root {
+  --ink: #101113;
+  --ink-2: #1f2322;
+  --paper: #f4f2ec;
+  --paper-2: #ebe7dd;
+  --line: rgba(16, 17, 19, .16);
+  --line-inv: rgba(255, 255, 255, .2);
+  --muted: #6c716d;
+  --accent: #fd5c0e;      /* logo orange: accents on dark, buttons */
+  --accent-ink: #c44e1e;  /* readable orange for text on light backgrounds */
+  --orange: #de8939;      /* light orange: borders, details on dark */
+  --rust: #4d1c0d;
+  --rust-2: #8d2e10;
+  --f-display: 'Unbounded', system-ui, sans-serif;
+  --f-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --f-body: 'Manrope', system-ui, sans-serif;
+  --pad: clamp(20px, 4.4vw, 72px);
+  --hdr: 78px;
+  --ease: cubic-bezier(.2, .7, .1, 1);
+}
