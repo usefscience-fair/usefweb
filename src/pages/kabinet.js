@@ -44,7 +44,7 @@ function render() {
   app.replaceChildren(h('div', { class: 'amain' },
     h('p', { class: 'kicker' }, h('i', { class: 'dot' }), 'Ishtirokchi kabineti'),
     h('h1', { class: 'page-title' }, profile.full_name ? `Salom, ${profile.full_name.split(/\s+/)[1] || profile.full_name.split(/\s+/)[0]}!` : 'Xush kelibsiz!'),
-    h('p', { class: 'page-lead' }, 'Ishtirok uchun uch qadam: profil, jamoa va loyiha. Hammasi 3-yanvar, 23:59 (Toshkent vaqti) gacha.'),
+    h('p', { class: 'page-lead' }, 'Ishtirok uchun uch qadam: profil, jamoa va loyiha. Hammasi 8-yanvar, 23:59 (Toshkent vaqti) gacha.'),
     h('div', { class: 'progress' },
       step(profile.complete, 1, 'Profil'),
       step(Boolean(team), 2, 'Jamoa'),

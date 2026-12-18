@@ -3,7 +3,7 @@ import { hasSession } from '../app/session-hint.js';
 
 (() => {
   /* ===== Settings you will want to change ===== */
-  const DEADLINE = new Date('2027-01-03T23:59:59+05:00');    // Tashkent time
+  const DEADLINE = new Date('2027-01-08T23:59:59+05:00');    // Tashkent time
 
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];

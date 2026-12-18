@@ -16,7 +16,7 @@ no newsletters, no marketing, no purchased or imported lists. Every e-mail goes 
 that the recipient typed in themselves a few seconds earlier.
 
 Expected volume: about 1,000-3,000 students, a peak of roughly 500-1,500 e-mails per day during
-the registration period (until 3 January 2027), and far less afterwards.
+the registration period (until 8 January 2027), and far less afterwards.
 
 Bounces and complaints: the sending domain is verified with DKIM and has a DMARC record.
 An address that hard-bounces is simply not usable for sign-in; the student sees an error and

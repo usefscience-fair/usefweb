@@ -25,7 +25,7 @@ function render() {
         h('li', null, 'Telegram yoki email orqali kiring — akkaunt avtomatik yaratiladi.'),
         h('li', null, 'Profilni to‘ldiring: ism, maktab, sinf, telefon.'),
         h('li', null, 'Jamoa yarating yoki taklif havolasi orqali qo‘shiling. Yakka ishtirok — bir kishilik jamoa.'),
-        h('li', null, 'Loyihangizni 3-yanvar, 23:59 gacha yuklang.'))),
+        h('li', null, 'Loyihangizni 8-yanvar, 23:59 gacha yuklang.'))),
     h('section', { class: 'auth__form' }, form)));
   emailStep(form);
 }

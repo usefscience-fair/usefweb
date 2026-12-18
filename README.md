@@ -71,7 +71,7 @@ upload works only on the production domain and on localhost.
 
 ```sql
 -- deadline, team size, Telegram group link shown on /jamoalar/
-update public.settings set registration_deadline = '2027-01-03 23:59:59+05',
+update public.settings set registration_deadline = '2027-01-08 23:59:59+05',
   max_team_size = 3, telegram_group_url = 'https://t.me/...';
 
 -- everyone with teams and projects (phones included — organisers only)
