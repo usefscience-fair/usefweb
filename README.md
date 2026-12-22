@@ -50,7 +50,7 @@ says so. Telegram accounts have a placeholder address `tg<id>@telegram.usef.inva
 by e-mail reach only Google users.
 
 **Telegram login**: create a bot in @BotFather, run `/setdomain` with `usefscience.org` (the widget does not work on localhost), put the bot username in `VITE_TELEGRAM_BOT` and the token in
-`npx supabase secrets set TELEGRAM_BOT_TOKEN=…`. Leave `VITE_TELEGRAM_BOT` empty to show Google only.
+`npx supabase secrets set TELEGRAM_BOT_TOKEN=…`. The live site uses `usef_app`. Leave `VITE_TELEGRAM_BOT` empty to show Google only; Vercel applies a change on the next push.
 
 Vercel → Project → Settings → Environment Variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_TELEGRAM_BOT`.
 
