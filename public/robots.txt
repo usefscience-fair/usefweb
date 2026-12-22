@@ -1,0 +1,6 @@
+# Search engines and AI assistants are welcome. Private pages carry a noindex tag instead of a rule here,
+# because a page blocked in robots.txt can still be listed without a description.
+User-agent: *
+Allow: /
+
+Sitemap: https://usefscience.org/sitemap.xml

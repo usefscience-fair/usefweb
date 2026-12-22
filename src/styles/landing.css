@@ -112,6 +112,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .hero__deadline .small { opacity: .6; }
 .hero__clock { font-size: clamp(18px, 1.8vw, 24px); color: var(--accent); }
 .hero .pill { justify-self: start; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .wordmark { position: relative; z-index: 3; display: flex; align-items: flex-start; align-self: start; margin: 0;
   color: #fff; user-select: none; filter: drop-shadow(0 6px 30px rgba(0,0,0,.35)); }
 .wordmark__logo { width: min(44vw, 820px); height: auto; aspect-ratio: 1811 / 566; display: block; }

@@ -136,6 +136,8 @@ import { hasSession } from '../app/session-hint.js';
       requestAnimationFrame(f);
     }
   }), { threshold: 0.25 });
+  // The page itself holds the real numbers (for robots and no-JS); start the count from zero here.
+  $$('[data-count]').forEach(el => { el.textContent = '0'; });
   $$('[data-reveal], [data-count], .score, .stats__big, .stages').forEach(el => reveal.observe(el));
 
   /* ----- Judging tabs ----- */

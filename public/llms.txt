@@ -1,0 +1,22 @@
+# USEF — Uzbekistan Science and Engineering Fair
+
+> National science and engineering fair for school students in grades 9–11 in Uzbekistan. In Uzbek: O‘zbekiston fan va muhandislik yarmarkasi. Not related to the United States Equestrian Federation, which uses the same abbreviation.
+
+- Organiser: Office for Supporting Youth Innovative Initiatives under the Ministry of Higher Education, Science and Innovation of the Republic of Uzbekistan
+- Who can take part: students in grades 9–11 of any school in Uzbekistan, alone or in a team of up to 3
+- How to apply: online at https://usefscience.org/kirish/ (sign in with Google or Telegram, fill in the profile, create a team, upload the project as a PDF)
+- Deadline: 8 January 2027, 23:59 Tashkent time (UTC+5)
+- Finalists announced: 11 January 2027
+- Final: 16–17 January 2027, in person at INNO Technopark, Tashkent; 100 participants, about 60 projects
+- No regional rounds: one online selection for the whole country
+- Categories: mathematics; physics and chemistry; biology and medicine; engineering and energy; computer science and AI; social sciences and economics
+- Judging: 100 points, criteria adapted from the Regeneron ISEF Grand Award Judging Criteria. USEF is not officially affiliated with ISEF
+- Prizes, for each member of the winning team: 1st place MacBook, 2nd place tablet, 3rd place smartphone; special award for the best presentation
+- Contact: info@usefscience.org, Telegram https://t.me/usefscience
+
+Dates may be adjusted by the organiser; the website has the current ones.
+
+## Pages
+
+- [Home page](https://usefscience.org/): rules, dates, criteria, prizes and questions (in Uzbek)
+- [Privacy policy](https://usefscience.org/maxfiylik/): in Uzbek and English
