@@ -109,6 +109,7 @@ function telegramBlock() {
   s.src = 'https://telegram.org/js/telegram-widget.js?22';
   s.dataset.telegramLogin = TG_BOT;
   s.dataset.size = 'large';
+  s.dataset.lang = 'uz';
   s.dataset.radius = '23';
   s.dataset.onauth = 'onTelegramAuth(user)';
   s.dataset.requestAccess = 'write';

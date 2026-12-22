@@ -204,6 +204,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .divider { display: flex; align-items: center; gap: 14px; margin: 26px 0; color: var(--muted); font: 400 11px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; }
 .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .tg-slot { min-height: 46px; margin-top: 24px; }
+.tg-slot iframe { border-radius: 999px; color-scheme: light dark; } /* no black corners when the phone is in dark mode */
 .btn--google .gicon { display: inline-flex; padding: 5px; border-radius: 50%; background: #fff; }
 .btn--google .gicon svg { display: block; }
 .auth__inner .hint { margin-top: 18px; color: var(--muted); font-size: 13px; line-height: 1.5; }
