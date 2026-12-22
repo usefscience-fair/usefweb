@@ -1,19 +1,16 @@
 // Dialogue logic of the webinar bot. No I/O of its own: Telegram calls and the database come in
 // as `deps`, so the same code runs in the edge function (index.ts) and in the tests (bot.test.ts).
 //
-// Flow: /start → full name → grade → region → subscribe to the required channels → "Tekshirish"
-// → a join-request link to the private group. The group admits people only through join requests,
-// and the bot approves a request only from a registered Telegram account that is still subscribed,
+// Flow: /start → subscribe to the required channels → "Tekshirish" → a join-request link to the private group. The group admits people only through join requests,
+// and the bot approves a request only from a Telegram account that passed the check here and is still subscribed,
 // so a forwarded link lets nobody else in.
 
+// The bot used to ask name, grade and region first; such unfinished rows are treated as 'subscribe'.
 export type Step = 'name' | 'grade' | 'region' | 'subscribe' | 'done';
 export interface Registration {
   telegram_id: number;
   telegram_username?: string | null;
   step: Step;
-  full_name?: string | null;
-  grade?: number | null;
-  region?: string | null;
   invite_link?: string | null;
   created_at?: string;
   completed_at?: string | null;
@@ -28,6 +25,8 @@ export type Tg = (method: string, body: Record<string, unknown>) => Promise<any>
 export interface Deps {
   tg: Tg;
   sendFile(chatId: number, filename: string, content: string, caption?: string): Promise<void>;
+  sendCover(chatId: number, caption: string, reply_markup: unknown): Promise<void>; // the welcome picture
+  setAvatar(): Promise<void>;
   db: Db;
   groupId: number;
   channels: string[]; // '@name'
@@ -35,50 +34,41 @@ export interface Deps {
   now?: () => Date;
 }
 
-// Codes match public.profiles.region and src/app/constants.js
-export const REGIONS: [string, string][] = [
-  ['ts', 'Toshkent shahri'], ['tv', 'Toshkent viloyati'], ['an', 'Andijon'], ['bu', 'Buxoro'],
-  ['fa', 'Farg‘ona'], ['ji', 'Jizzax'], ['nm', 'Namangan'], ['nv', 'Navoiy'],
-  ['qa', 'Qashqadaryo'], ['qr', 'Qoraqalpog‘iston'], ['sa', 'Samarqand'], ['si', 'Sirdaryo'],
-  ['su', 'Surxondaryo'], ['xo', 'Xorazm'],
-];
-const REGION_NAME = Object.fromEntries(REGIONS);
-const GRADES = [7, 8, 9, 10, 11];
-const gradeLabel = (g: number) => (g === 0 ? 'Boshqa' : `${g}-sinf`);
-
 const T = {
   welcome:
-    'Assalomu alaykum! Bu — USEF yopiq vebinariga ro‘yxatdan o‘tish boti.\n\n' +
-    'Uch savolga javob bering, kanalga obuna bo‘ling — va vebinar guruhiga havola olasiz.\n\n' +
-    'Ism va familiyangizni yozing (masalan: <i>Aziz Karimov</i>).',
-  badName: 'Ism va familiyani to‘liq, faqat harflar bilan yozing. Masalan: <i>Aziz Karimov</i>',
-  askName: 'Ism va familiyangizni yozing (masalan: <i>Aziz Karimov</i>).',
-  askGrade: 'Nechanchi sinfda o‘qiysiz?',
-  askRegion: 'Qaysi hududdansiz?',
-  subscribe: (n: number) =>
-    `Deyarli tayyor! Vebinar guruhiga kirish uchun ${n > 1 ? 'quyidagi kanallarga' : 'quyidagi kanalga'} obuna bo‘ling, ` +
-    'so‘ng «Tekshirish» tugmasini bosing.',
+    '<b>Assalomu alaykum!</b>\nUSEF yopiq vebinariga qo‘shilish uchun:\n\n' +
+    '1. Quyidagi kanallarga obuna bo‘ling\n2. «Tekshirish» tugmasini bosing\n3. Guruhga shaxsiy havola oling',
+  subscribe: '<b>Quyidagi kanallarga obuna bo‘ling</b>\nSo‘ng «Tekshirish» tugmasini bosing.',
   notYet: (list: string) => `Hali obuna bo‘lmagansiz: ${list}`,
   checkFailed: 'Hozir tekshirib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring.',
   done:
-    'Tayyor! ✅\n\nTugmani bosib guruhga qo‘shilish so‘rovini yuboring — bot uni avtomatik tasdiqlaydi.\n\n' +
-    'Havola faqat siz uchun: boshqa odam u orqali kira olmaydi.\nMa’lumotlarni o‘zgartirish: /qayta',
+    '✅ <b>Obuna tasdiqlandi!</b>\n\n' +
+    'Tugmani bosib, guruhga so‘rov yuboring — bot uni o‘zi tasdiqlaydi.\n\n' +
+    'Havola faqat siz uchun: boshqa odam u orqali kira olmaydi.',
   linkLater:
-    'Ro‘yxatdan o‘tdingiz! ✅\n\nGuruh havolasi hali tayyor emas. Birozdan so‘ng /start yuboring — havolani shu yerda olasiz.',
+    '✅ <b>Obuna tasdiqlandi!</b>\n\nGuruh havolasi hali tayyor emas. Birozdan so‘ng /start yuboring — havolani shu yerda olasiz.',
   joinButton: 'Guruhga qo‘shilish',
-  checkButton: '✅ Tekshirish',
-  declinedNotRegistered: 'Guruhga kirish uchun avval botda ro‘yxatdan o‘ting va kanalga obuna bo‘ling: /start',
+  checkButton: 'Tekshirish',
+  declinedNotRegistered: 'Guruhga kirish uchun avval botda obunani tasdiqlang: /start',
   declinedUnsubscribed: (list: string) =>
     `Guruhga kirish uchun ${list} kanaliga obuna bo‘lishingiz kerak. Obuna bo‘ling va havolani yana bosing.`,
   stale: 'Bu tugma eskirgan.',
 };
 
-const NAME_RE = /^[\p{L}‘’'`ʻʼ-]+(?: [\p{L}‘’'`ʻʼ-]+)+$/u;
-export function cleanName(text: string): string | null {
-  const s = text.replace(/\s+/g, ' ').trim();
-  if (s.length < 3 || s.length > 80 || !NAME_RE.test(s)) return null;
-  return s;
-}
+// What people see before they press Start and on the bot's profile page. The same bot signs people in
+// on usefscience.org, so the name stays general. Applied by an organiser with /bezak.
+export const PROFILE = {
+  name: 'USEF',
+  description:
+    'USEF yopiq vebinariga kirish boti.\n\n' +
+    'Kanallarimizga obuna bo‘ling va vebinar guruhiga shaxsiy havola oling.\n\n' +
+    'Boshlash uchun pastdagi tugmani bosing.',
+  short: 'USEF yopiq vebinari: kanallarga obuna bo‘ling va guruhga shaxsiy havola oling.',
+  commands: [{ command: 'start', description: 'Vebinar guruhiga havola olish' }],
+  adminCommands: [{ command: 'export', description: 'Ro‘yxatni yuklab olish (CSV)' }],
+};
+
+const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 export function normalizeChannel(s: string): string {
   const t = s.trim().replace(/^https?:\/\/t\.me\//i, '').replace(/^@/, '').replace(/\/.*$/, '');
@@ -95,27 +85,13 @@ export function createBot(d: Deps) {
   const send = (chat_id: number, text: string, reply_markup?: unknown) =>
     d.tg('sendMessage', { chat_id, text, parse_mode: 'HTML', disable_web_page_preview: true, ...(reply_markup ? { reply_markup } : {}) });
 
-  const gradeKeyboard = () => ({
-    inline_keyboard: [
-      GRADES.map((g) => ({ text: String(g), callback_data: `g:${g}` })),
-      [{ text: 'Boshqa', callback_data: 'g:0' }],
-    ],
-  });
-  const regionKeyboard = () => {
-    const rows: { text: string; callback_data: string }[][] = [];
-    REGIONS.forEach(([code, name], i) => {
-      if (i % 2 === 0) rows.push([]);
-      rows[rows.length - 1].push({ text: name, callback_data: `r:${code}` });
-    });
-    return { inline_keyboard: rows };
-  };
   const subscribeKeyboard = () => ({
     inline_keyboard: [
       ...d.channels.map((c) => [{ text: c, url: `https://t.me/${c.slice(1)}` }]),
-      [{ text: T.checkButton, callback_data: 'check' }],
+      [{ text: T.checkButton, callback_data: 'check', style: 'success' }],
     ],
   });
-  const linkKeyboard = (url: string) => ({ inline_keyboard: [[{ text: T.joinButton, url }]] });
+  const linkKeyboard = (url: string) => ({ inline_keyboard: [[{ text: T.joinButton, url, style: 'primary' }]] });
 
   // Channels the user is NOT subscribed to. Throws if Telegram refuses to answer (bot not admin, typo).
   async function missingChannels(userId: number): Promise<string[]> {
@@ -126,14 +102,6 @@ export function createBot(d: Deps) {
       if (!ok) missing.push(chat_id);
     }
     return missing;
-  }
-
-  async function prompt(row: Registration, chatId: number) {
-    if (row.step === 'name') return send(chatId, T.askName);
-    if (row.step === 'grade') return send(chatId, T.askGrade, gradeKeyboard());
-    if (row.step === 'region') return send(chatId, T.askRegion, regionKeyboard());
-    if (row.step === 'subscribe') return send(chatId, T.subscribe(d.channels.length), subscribeKeyboard());
-    return sendLink(row, chatId);
   }
 
   async function sendLink(row: Registration, chatId: number) {
@@ -154,6 +122,44 @@ export function createBot(d: Deps) {
     return send(chatId, T.done, linkKeyboard(link));
   }
 
+  // The picture is decoration: if it cannot be sent, the text alone must still arrive.
+  async function welcome(chatId: number) {
+    try { await d.sendCover(chatId, T.welcome, subscribeKeyboard()); } catch (e) {
+      console.error('sendCover failed', e);
+      await send(chatId, T.welcome, subscribeKeyboard());
+    }
+  }
+
+  // Applies PROFILE and the photo, step by step, and reports each result with the previous text.
+  async function applyProfile(chatId: number) {
+    const before = async (method: string, key: string) => {
+      try { return String((await d.tg(method, {}))?.[key] ?? ''); } catch { return ''; }
+    };
+    const old = {
+      name: await before('getMyName', 'name'),
+      description: await before('getMyDescription', 'description'),
+      short: await before('getMyShortDescription', 'short_description'),
+    };
+    const steps: [string, () => Promise<unknown>][] = [
+      ['Nomi', () => d.tg('setMyName', { name: PROFILE.name })],
+      ['Tavsif', () => d.tg('setMyDescription', { description: PROFILE.description })],
+      ['Qisqa tavsif', () => d.tg('setMyShortDescription', { short_description: PROFILE.short })],
+      ['Buyruqlar', () => d.tg('setMyCommands', { commands: PROFILE.commands })],
+      ['Tashkilotchi buyruqlari', () => d.tg('setMyCommands', {
+        commands: [...PROFILE.commands, ...PROFILE.adminCommands], scope: { type: 'chat', chat_id: chatId },
+      })],
+      ['Rasm', () => d.setAvatar()],
+    ];
+    const lines: string[] = [];
+    for (const [label, run] of steps) {
+      try { await run(); lines.push(`✅ ${label}`); } catch (e) {
+        lines.push(`❌ ${label}: ${esc(e instanceof Error ? e.message : String(e))}`);
+      }
+    }
+    return send(chatId, `<b>Bot bezagi</b>\n${lines.join('\n')}\n\n<b>Oldingi matnlar</b>\n` +
+      `Nomi: ${esc(old.name) || '—'}\nTavsif: ${esc(old.description) || '—'}\nQisqa tavsif: ${esc(old.short) || '—'}`);
+  }
+
   async function onMessage(msg: any) {
     if (!msg.from || typeof msg.text !== 'string') return;
     // Setup helper: tells the chat id (for WEBINAR_GROUP_ID) and your own id (for WEBINAR_ADMINS).
@@ -168,23 +174,12 @@ export function createBot(d: Deps) {
     if (text === '/export' || text.startsWith('/export@')) {
       if (d.admins.includes(id)) return exportCsv(id);
     }
-    if (text === '/start' || text.startsWith('/start ') || text === '/qayta') {
-      if (row?.step === 'done' && text !== '/qayta') return sendLink(row, id);
-      await d.db.save({ telegram_id: id, telegram_username: msg.from.username ?? null, step: 'name' });
-      return send(id, row && text === '/qayta' ? T.askName : T.welcome);
-    }
-    if (!row) {
-      await d.db.save({ telegram_id: id, telegram_username: msg.from.username ?? null, step: 'name' });
-      return send(id, T.welcome);
-    }
-
-    if (row.step === 'name') {
-      const name = cleanName(text);
-      if (!name) return send(id, T.badName);
-      await d.db.save({ telegram_id: id, full_name: name, step: 'grade' });
-      return send(id, T.askGrade, gradeKeyboard());
-    }
-    return prompt(row, id);
+    if (text === '/bezak' && d.admins.includes(id)) return applyProfile(id);
+    if (row?.step === 'done') return sendLink(row, id);
+    await d.db.save({ telegram_id: id, telegram_username: msg.from.username ?? null, step: 'subscribe' });
+    // The picture greets once per /start; any other text only repeats what is left to do.
+    if (!row || /^\/start(\s|$)/.test(text)) return welcome(id);
+    return send(id, T.subscribe, subscribeKeyboard());
   }
 
   async function onCallback(cb: any) {
@@ -195,43 +190,32 @@ export function createBot(d: Deps) {
     const row = await d.db.get(id);
     const answer = (text?: string, show_alert = false) =>
       d.tg('answerCallbackQuery', { callback_query_id: cb.id, ...(text ? { text, show_alert } : {}) });
-    // Replace the question with the chosen answer, so old buttons cannot be pressed again.
-    const settle = (text: string) =>
-      msgId ? d.tg('editMessageText', { chat_id: chatId, message_id: msgId, text }).catch(() => {}) : Promise.resolve();
+    // Take the buttons away once they did their job. Works for the picture and for plain text.
+    const settle = () => msgId
+      ? d.tg('editMessageReplyMarkup', { chat_id: chatId, message_id: msgId, reply_markup: { inline_keyboard: [] } }).catch(() => {})
+      : Promise.resolve();
 
-    if (data.startsWith('g:') && row?.step === 'grade') {
-      const g = Number(data.slice(2));
-      if (!(g === 0 || GRADES.includes(g))) return answer(T.stale);
-      await d.db.save({ telegram_id: id, grade: g, step: 'region' });
+    if (data === 'check' && row?.step === 'done') {
       await answer();
-      await settle(`${T.askGrade} — ${gradeLabel(g)}`);
-      return send(chatId, T.askRegion, regionKeyboard());
+      return sendLink(row, chatId);
     }
-    if (data.startsWith('r:') && row?.step === 'region') {
-      const code = data.slice(2);
-      if (!REGION_NAME[code]) return answer(T.stale);
-      await d.db.save({ telegram_id: id, region: code, step: 'subscribe' });
-      await answer();
-      await settle(`${T.askRegion} — ${REGION_NAME[code]}`);
-      return send(chatId, T.subscribe(d.channels.length), subscribeKeyboard());
-    }
-    if (data === 'check' && row?.step === 'subscribe') {
+    if (data === 'check') {
       let missing: string[];
       try { missing = await missingChannels(id); } catch (e) {
         console.error('getChatMember failed', e);
         return answer(T.checkFailed, true);
       }
       if (missing.length) return answer(T.notYet(missing.join(', ')), true);
-      await d.db.save({ telegram_id: id, step: 'done', completed_at: now().toISOString() });
+      const done = { telegram_id: id, telegram_username: cb.from.username ?? null, step: 'done' as const, completed_at: now().toISOString() };
+      await d.db.save(done);
       await answer();
-      await settle(T.subscribe(d.channels.length));
-      return sendLink({ ...row, step: 'done' }, chatId);
+      await settle();
+      return sendLink({ ...row, ...done }, chatId);
     }
-    if (data === 'check' && row?.step === 'done') {
-      await answer();
-      return sendLink(row, chatId);
-    }
-    return answer(T.stale);
+    // Buttons of the old questions (grade, region): show what is needed now.
+    await answer(T.stale);
+    if (row?.step === 'done') return sendLink(row, chatId);
+    return send(chatId, T.subscribe, subscribeKeyboard());
   }
 
   async function onJoinRequest(req: any) {
@@ -257,17 +241,16 @@ export function createBot(d: Deps) {
 
   async function exportCsv(chatId: number) {
     const rows = await d.db.all();
-    const head = ['telegram_id', 'username', 'ism_familiya', 'sinf', 'hudud', 'holat', 'royxatdan_otgan', 'guruhga_kirgan'];
+    const head = ['telegram_id', 'username', 'holat', 'obuna_tasdiqlangan', 'guruhga_kirgan'];
     const lines = rows.map((r) => [
-      r.telegram_id, r.telegram_username ? '@' + r.telegram_username : '', r.full_name,
-      r.grade == null ? '' : gradeLabel(r.grade), r.region ? REGION_NAME[r.region] : '', r.step,
+      r.telegram_id, r.telegram_username ? '@' + r.telegram_username : '', r.step === 'done' ? 'tayyor' : 'obuna kutilmoqda',
       r.completed_at ?? '', r.joined_at ?? '',
     ].map(csvCell).join(','));
     const done = rows.filter((r) => r.step === 'done').length;
     const joined = rows.filter((r) => r.joined_at).length;
     // BOM so Excel opens the Uzbek letters correctly
     await d.sendFile(chatId, 'vebinar.csv', '\uFEFF' + [head.join(','), ...lines].join('\n'),
-      `Jami: ${rows.length} · to‘liq ro‘yxatdan o‘tgan: ${done} · guruhda: ${joined}`);
+      `Jami: ${rows.length} · obunasi tasdiqlangan: ${done} · guruhda: ${joined}`);
   }
 
   return async function handle(update: any) {

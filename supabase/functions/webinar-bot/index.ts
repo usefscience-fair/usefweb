@@ -5,12 +5,13 @@
 //   WEBINAR_WEBHOOK_SECRET   a random string; Telegram sends it back with every update
 //   WEBINAR_GROUP_ID         numeric id of the private webinar group, e.g. -1001234567890
 //   WEBINAR_CHANNELS         required channels, comma-separated, e.g. @sparkscience
-//   WEBINAR_ADMINS           Telegram ids that may use /export, comma-separated
+//   WEBINAR_ADMINS           Telegram ids that may use /export and /bezak (applies the bot's look), comma-separated
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by the platform.
 //
 // The bot must be an admin of every channel in WEBINAR_CHANNELS (to check subscriptions) and of
 // the group, with "Invite users" (to make links and approve join requests). Setup: supabase/README.md.
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { AVATAR_JPG, COVER_JPG } from './art.ts';
 import { createBot, normalizeChannel, type Registration } from './bot.ts';
 
 const env = (k: string) => Deno.env.get(k) ?? '';
@@ -35,6 +36,32 @@ async function sendFile(chatId: number, filename: string, content: string, capti
   const res = await fetch(`${api}/sendDocument`, { method: 'POST', body: form });
   const out = await res.json().catch(() => ({}));
   if (!out.ok) throw new Error(`sendDocument: ${out.description ?? res.status}`);
+}
+
+const jpg = (b64: string) => new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: 'image/jpeg' });
+async function upload(method: string, form: FormData) {
+  const res = await fetch(`${api}/${method}`, { method: 'POST', body: form });
+  const out = await res.json().catch(() => ({}));
+  if (!out.ok) throw new Error(`${method}: ${out.description ?? res.status}`);
+  return out.result;
+}
+// Telegram keeps an uploaded picture under a file_id; reuse it while this instance is warm.
+let coverId = '';
+async function sendCover(chatId: number, caption: string, reply_markup: unknown) {
+  const form = new FormData();
+  form.append('chat_id', String(chatId));
+  form.append('caption', caption);
+  form.append('parse_mode', 'HTML');
+  form.append('reply_markup', JSON.stringify(reply_markup));
+  if (coverId) form.append('photo', coverId); else form.append('photo', jpg(COVER_JPG), 'usef.jpg');
+  const sent = await upload('sendPhoto', form);
+  coverId = sent.photo?.at(-1)?.file_id ?? '';
+}
+async function setAvatar() {
+  const form = new FormData();
+  form.append('photo', JSON.stringify({ type: 'static', photo: 'attach://avatar' }));
+  form.append('avatar', jpg(AVATAR_JPG), 'avatar.jpg');
+  await upload('setMyProfilePhoto', form);
 }
 
 const sb = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), {
@@ -67,7 +94,7 @@ function sameSecret(got: string): boolean {
 }
 
 const handle = createBot({
-  tg, sendFile, db,
+  tg, sendFile, sendCover, setAvatar, db,
   groupId: Number(env('WEBINAR_GROUP_ID')),
   channels: env('WEBINAR_CHANNELS').split(',').filter((s) => s.trim()).map(normalizeChannel),
   admins: ids(env('WEBINAR_ADMINS')),

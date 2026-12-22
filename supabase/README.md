@@ -8,9 +8,9 @@ Run `supabase --help` to see what the CLI can do, or read the [local development
 
 ## Webinar bot (`functions/webinar-bot`)
 
-Registration for the closed webinar: full name → grade → region → subscription to the required
+Entry to the closed webinar, no questions asked: subscription to the required
 channels → a join-request link to the private group. The group admits people only through join
-requests, and the bot approves a request only from a registered account that is still subscribed,
+requests, and the bot approves a request only from an account that passed the check in the bot and is still subscribed,
 so a forwarded link is useless. Data: `public.webinar_registrations` (service role only);
 `/export` in the bot sends admins a CSV.
 
