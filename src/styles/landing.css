@@ -390,6 +390,6 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 
 .collage__inset.no-img { display: none; }
 
-.duo img[src$="track-5.jpg"] { filter: grayscale(1) contrast(1.25) brightness(1.45); }
+.duo img[src$="track-5.webp"] { filter: grayscale(1) contrast(1.25) brightness(1.45); }
 .stat b span { display: inline; font: inherit; max-width: none; letter-spacing: inherit; }
 .stat b { white-space: nowrap; font-size: clamp(40px, 3.9vw, 70px); }

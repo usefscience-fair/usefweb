@@ -11,7 +11,7 @@ import { hasSession } from '../app/session-hint.js';
 
   /* ----- Registration links: signed-in visitors go straight to their cabinet ----- */
   if (hasSession()) {
-    $('.js-register, #registerLink').forEach(a => { a.href = '/kabinet/'; });
+    $$('.js-register, #registerLink').forEach(a => { a.href = '/kabinet/'; });
     const cta = $('.hdr__cta');
     if (cta) cta.firstChild.textContent = 'KABINET ';
   }
