@@ -1,5 +1,9 @@
 // Error codes raised by the database functions (public._fail) → text for the student.
 const MESSAGES = {
+  not_admin: 'Bu sahifa faqat tashkilotchilar uchun.',
+  review_changed: 'Bu loyihani hozirgina boshqa tashkilotchi baholadi. Sahifani yangilab, uning bahosini ko‘ring.',
+  entry_not_found: 'Loyiha topilmadi. Sahifani yangilang.',
+  invalid_import: 'Bu USEF formasi javoblarining CSV fayli emas.',
   not_authenticated: 'Avval tizimga kiring.',
   registration_closed: 'Ro‘yxatdan o‘tish muddati tugagan.',
   profile_incomplete: 'Avval profilingizni to‘liq to‘ldiring.',
@@ -16,6 +20,8 @@ const MESSAGES = {
   not_captain: 'Bu amalni faqat jamoa sardori bajara oladi.',
   not_in_team: 'Siz jamoada emassiz.',
   cannot_remove_self: 'O‘zingizni chiqarib bo‘lmaydi — «Jamoadan chiqish» tugmasidan foydalaning.',
+  rules_not_confirmed: 'Loyiha qoidalarga mosligini tasdiqlang.',
+  answers_missing: 'Insonlar, hayvonlar va sun’iy intellekt haqidagi savollarga javob bering.',
   invalid_file: 'Fayl noto‘g‘ri.',
   file_too_large: 'Fayl hajmi 20 MB dan oshmasin.',
   upload_failed: 'Faylni yuklab bo‘lmadi. Internet aloqasini tekshirib, qayta urinib ko‘ring.',

@@ -7,7 +7,7 @@
 set -euo pipefail
 
 BUCKET=usefscience-loyihalar   # same name in scripts/s3-connect.ps1
-REGION=eu-central-1            # Frankfurt, whatever region the console is showing
+REGION=ap-southeast-2          # Sydney: the only region this AWS account may use (Free plan)
 IAM_USER=usef-submissions
 ORIGINS='"https://usefscience.org", "https://www.usefscience.org", "https://usef-eight.vercel.app", "http://localhost:5173"'
 export AWS_PAGER=""

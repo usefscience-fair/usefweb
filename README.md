@@ -56,7 +56,7 @@ Vercel → Project → Settings → Environment Variables: `VITE_SUPABASE_URL`, 
 
 ## AWS (S3 for PDFs)
 
-Bucket `usefscience-loyihalar`, region `eu-central-1` (Frankfurt).
+Bucket `usefscience-loyihalar`, region `ap-southeast-2` (Sydney): AWS lets this Free plan account use no other.
 
 **S3: project PDFs.** The browser uploads straight to S3 with a one-time form that the
 `submission-file` function signs (PDF only, up to 20 MB, only into the student's own team folder,
@@ -73,6 +73,21 @@ and on localhost.
 
 `aws/ses-production-access.md` is kept from the time sign-in used e-mail codes through Amazon SES;
 it is not needed while sign-in is Google + Telegram.
+
+## Organisers' panel (/admin/)
+
+All projects in one list, those from the site and those from the Google Form: scores for criteria 1–4 (65 points),
+finalist / reserve / rejected, a count of finalists out of 100 people, students who have not finished, export for Excel.
+
+Only Google accounts listed in `public.admins` get in. Add one in the SQL editor (lower case):
+
+```sql
+insert into public.admins (email) values ('name@gmail.com');
+```
+
+Google Form answers: in the responses sheet choose File → Download → CSV, then "Formadan yuklash (CSV)" in the panel.
+Repeat it any time: answers already imported are updated and keep their scores. PDFs from the form stay in Google Drive,
+so organisers need access to the form's Drive folder. Never commit the CSV: this repository is public.
 
 ## Running the contest (SQL editor)
 

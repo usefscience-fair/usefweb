@@ -105,13 +105,13 @@ function profileForm() {
     const bad = [];
     const fullName = name.value.trim().replace(/\s+/g, ' ');
     const phoneN = normalisePhone(phone.value);
-    const mark = (el, ok) => { el.setAttribute('aria-invalid', String(!ok)); if (!ok) bad.push(el); };
-    mark(name, fullName.split(' ').length >= 2 && fullName.length >= 5);
-    mark(phone, Boolean(phoneN));
-    mark(region, Boolean(region.value));
-    mark(school, school.value.trim().length >= 2);
-    mark(grade, Boolean(grade.value));
-    if (bad.length) { bad[0].focus(); toast('Belgilangan maydonlarni to‘g‘ri to‘ldiring.', 'err'); return; }
+    const mark = (el, ok, msg) => { el.setAttribute('aria-invalid', String(!ok)); if (!ok) bad.push([el, msg]); };
+    mark(name, fullName.split(' ').length >= 2 && fullName.length >= 5, 'Familiya va ismingizni to‘liq yozing.');
+    mark(phone, Boolean(phoneN), 'Telefon raqami to‘liq emas: +998 dan keyin 9 ta raqam bo‘lishi kerak. Masalan: +998 90 123-45-67');
+    mark(region, Boolean(region.value), 'Hududni tanlang.');
+    mark(school, school.value.trim().length >= 2, 'Ta’lim muassasasini yozing.');
+    mark(grade, Boolean(grade.value), 'Sinfni tanlang.');
+    if (bad.length) { bad[0][0].focus(); toast(bad[0][1], 'err'); return; }
 
     busy(submit, async () => {
       const { error } = await supabase.from('profiles').update({
@@ -404,6 +404,19 @@ function projectBlock() {
   abstract.addEventListener('input', count); count();
   const file = h('input', { type: 'file', accept: 'application/pdf,.pdf' });
   const video = h('input', { class: 'input', type: 'url', value: s?.video_url || '', placeholder: 'https://youtu.be/…', inputmode: 'url' });
+  const advisor = h('input', { class: 'input', value: s?.advisor || '', maxlength: 300 });
+  const yesNo = (name, value) => [['yes', 'Ha', true], ['no', 'Yo‘q', false]].map(([v, label, b]) =>
+    h('label', { class: 'radio' }, h('input', { type: 'radio', name, value: v, checked: value === b }), h('span', null, label)));
+  const picked = radios => { const v = radios.map(l => $('input', l)).find(i => i.checked)?.value; return v ? v === 'yes' : null; };
+  const ethics = yesNo('ethics', s?.ethics_involved);
+  const permission = yesNo('permission', s?.ethics_permission);
+  const permissionField = h('div', { class: 'field field--full' },
+    h('span', { class: 'field__label' }, 'Ishni boshlashdan oldin tashkilotchilardan ruxsat oldingizmi?'),
+    h('div', { class: 'radios', role: 'radiogroup', 'aria-label': 'Ruxsat' }, permission));
+  const showPermission = () => { permissionField.hidden = picked(ethics) !== true; };
+  ethics.forEach(l => l.addEventListener('change', showPermission)); showPermission();
+  const ai = h('textarea', { class: 'textarea', rows: 3, maxlength: 1000, style: { minHeight: '90px' }, placeholder: 'Masalan: matndagi xatolarni tekshirish uchun' }, s?.ai_use || '');
+  const rules = h('input', { type: 'checkbox', checked: Boolean(s?.rules_confirmed_at) });
   const save = h('button', { class: 'btn btn--primary', type: 'submit' }, s ? 'Yangilash ' : 'Topshirish ', h('b', null, '+'));
 
   const download = s?.file_path && h('button', { class: 'btn btn--link', type: 'button', onclick: e => {
@@ -429,7 +442,11 @@ function projectBlock() {
     if (f && !(f.type === 'application/pdf' || /\.pdf$/i.test(f.name))) problems.push([file, 'Faqat PDF fayl yuklang.']);
     if (f && f.size > MAX_PDF_MB * 1024 * 1024) problems.push([file, `Fayl ${MAX_PDF_MB} MB dan oshmasin.`]);
     if (!f && !s?.file_path) problems.push([file, 'Loyiha ishini PDF shaklida yuklang.']);
-    for (const el of [title, abstract, video]) el.removeAttribute('aria-invalid');
+    if (picked(ethics) === null) problems.push([$('input', ethics[0]), 'Insonlar, hayvonlar yoki xavfli moddalar haqidagi savolga javob bering.']);
+    else if (picked(ethics) && picked(permission) === null) problems.push([$('input', permission[0]), 'Ruxsat olganingizni belgilang.']);
+    if (!ai.value.trim()) problems.push([ai, 'Sun’iy intellekt haqida yozing. Foydalanmagan bo‘lsangiz, «Yo‘q» deb yozing.']);
+    if (!rules.checked) problems.push([rules, 'Loyiha qoidalarga mosligini tasdiqlang.']);
+    for (const el of [title, abstract, video, ai]) el.removeAttribute('aria-invalid');
     if (problems.length) {
       problems.forEach(([el]) => el.setAttribute('aria-invalid', 'true'));
       problems[0][0].focus(); toast(problems[0][1], 'err'); return;
@@ -441,6 +458,8 @@ function projectBlock() {
       await rpc('save_submission', {
         p_title: title.value.trim(), p_project_type: type, p_abstract: abstract.value.trim(),
         p_video_url: video.value.trim() || null, p_file_path: path,
+        p_advisor: advisor.value.trim() || null, p_ethics_involved: picked(ethics),
+        p_ethics_permission: picked(ethics) ? picked(permission) : null, p_ai_use: ai.value.trim(), p_rules_confirmed: rules.checked,
       });
     }, 'Loyiha saqlandi.');
   };
@@ -459,7 +478,17 @@ function projectBlock() {
             h('label', { class: 'field field--full' }, h('span', { class: 'field__label' }, 'Annotatsiya ', counter), abstract),
             h('div', { class: 'field field--full' }, h('span', { class: 'field__label' }, `Loyiha ishi (PDF, ${MAX_PDF_MB} MB gacha)`),
               h('div', { class: 'file' }, file, s?.file_path && h('span', { class: 'file__current' }, '✓ yuklangan · ', download)),
-              h('small', { class: 'field__hint' }, s?.file_path ? 'Yangi fayl tanlasangiz, eskisi almashtiriladi.' : 'Talablar «Ishtirok tartibi» bo‘limida.')),
-            field('Video (ixtiyoriy)', video, { full: true, hint: 'YouTube yoki Google Drive havolasi (hammaga ochiq bo‘lsin).' })),
+              h('small', { class: 'field__hint' }, 'PDF ichida ism, maktab va telefon raqamini yozmang: ular profilingizda bor. ',
+                s?.file_path ? 'Yangi fayl tanlasangiz, eskisi almashtiriladi.' : 'Talablar «Ishtirok tartibi» bo‘limida.')),
+            field('Video (ixtiyoriy)', video, { full: true, hint: 'YouTube yoki Google Drive havolasi (hammaga ochiq bo‘lsin).' }),
+            field('Ilmiy rahbar (ixtiyoriy)', advisor, { full: true, hint: 'O‘qituvchi yoki kuratorning F.I.Sh. va aloqa ma’lumoti.' }),
+            h('div', { class: 'field field--full' },
+              h('span', { class: 'field__label' }, 'Loyihada insonlar (so‘rovnoma, test), hayvonlar yoki xavfli moddalar ishtirok etdimi?'),
+              h('div', { class: 'radios', role: 'radiogroup', 'aria-label': 'Insonlar, hayvonlar yoki xavfli moddalar' }, ethics)),
+            permissionField,
+            field('Sun’iy intellektdan foydalandingizmi? Nima uchun?', ai, { full: true, hint: 'Foydalanmagan bo‘lsangiz, «Yo‘q» deb yozing.' })),
+          h('label', { class: 'switch', style: { marginTop: '22px' } }, rules, h('span', { class: 'switch__ui', 'aria-hidden': 'true' }),
+            h('span', null, h('b', null, 'Tasdiqlayman'),
+              h('small', null, 'Ish o‘zim (o‘zimiz) tomonidan bajarilgan, ma’lumotlar haqiqiy va yarmarka qoidalariga roziman.'))),
           h('div', { class: 'actions' }, save)))));
 }

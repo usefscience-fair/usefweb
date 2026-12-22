@@ -32,7 +32,10 @@ function append(el, children) {
 let toastTimer;
 export function toast(msg, kind = 'ok') {
   let el = $('#toast');
-  if (!el) { el = h('div', { id: 'toast', class: 'toast', role: 'status', 'aria-live': 'polite' }); document.body.append(el); }
+  if (!el) el = h('div', { id: 'toast', class: 'toast', role: 'status', 'aria-live': 'polite' });
+  // an open modal dialog covers everything outside it
+  const host = $('dialog[open]') || document.body;
+  if (el.parentNode !== host) host.append(el);
   el.textContent = msg;
   el.className = `toast toast--${kind} is-on`;
   clearTimeout(toastTimer);

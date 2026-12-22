@@ -5,7 +5,7 @@
 $ErrorActionPreference = 'Stop'
 $ref = 'ibyfxlsrqbmrkyrywxab'
 $env:S3_BUCKET = 'usefscience-loyihalar'   # same name and region in aws/setup-s3.sh
-$env:S3_REGION = 'eu-central-1'
+$env:S3_REGION = 'ap-southeast-2'
 
 $env:S3_ACCESS_KEY_ID = (Read-Host 'Access key ID (starts with AKIA)').Trim()
 $secure = Read-Host 'Secret access key (hidden)' -AsSecureString
