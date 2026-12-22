@@ -462,6 +462,11 @@
     // Hands out short-lived S3 links for project PDFs; signed-in students only.
     "submission-file": {
       "verify_jwt": true
+    },
+    // Telegram webhook of the webinar bot: Telegram sends no JWT; the function checks
+    // WEBINAR_WEBHOOK_SECRET instead.
+    "webinar-bot": {
+      "verify_jwt": false
     }
   },
 

@@ -3,7 +3,7 @@
 SES console → Account dashboard → **Request production access**.
 
 - Mail type: **Transactional**
-- Website URL: https://CHANGE-ME-DOMAIN
+- Website URL: https://usefscience.org
 - Use case description (paste, then fix the numbers if you expect more):
 
 ```

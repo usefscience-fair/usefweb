@@ -69,7 +69,7 @@ function profileBlock() {
 function accountLabel() {
   const p = state.profile;
   if (p.telegram_id) return p.telegram_username ? `Telegram: @${p.telegram_username}` : 'Telegram orqali';
-  return session.user.email;
+  return session.user.app_metadata?.provider === 'google' ? `Google: ${session.user.email}` : session.user.email;
 }
 
 function profileSummary() {

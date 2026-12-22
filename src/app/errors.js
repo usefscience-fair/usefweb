@@ -23,7 +23,7 @@ const MESSAGES = {
   storage_not_configured: 'Fayl yuklash hali sozlanmagan. Tashkilotchilarga xabar bering.',
   invalid_signature: 'Telegram orqali kirish tasdiqlanmadi. Qayta urinib ko‘ring.',
   expired: 'Telegram orqali kirish muddati o‘tdi. Qayta urinib ko‘ring.',
-  telegram_not_configured: 'Telegram orqali kirish hali sozlanmagan. Email orqali kiring.',
+  telegram_not_configured: 'Telegram orqali kirish hali sozlanmagan. Google orqali kiring.',
 };
 
 export function errorText(e) {

@@ -12,6 +12,7 @@ export default defineConfig({
         kabinet: page('kabinet/index.html'),
         jamoalar: page('jamoalar/index.html'),
         taklif: page('taklif/index.html'),
+        maxfiylik: page('maxfiylik/index.html'),
       },
     },
   },

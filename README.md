@@ -1,7 +1,7 @@
 # USEF site
 
 Vite multi-page site: landing (`/`) plus the participant area on Supabase, with project PDFs in
-Amazon S3 and sign-in e-mails sent through Amazon SES:
+Amazon S3. Students sign in with Google or Telegram; the site sends no e-mail of its own:
 `/kirish/` sign-in · `/kabinet/` profile, team, project · `/jamoalar/` team finder · `/taklif/?kod=…` invite link.
 
 ```
@@ -24,48 +24,55 @@ npx supabase secrets set TELEGRAM_BOT_TOKEN=<token from @BotFather>
 
 Dashboard → Authentication:
 
-- **URL Configuration**: Site URL = production domain; Redirect URLs = `https://<domain>/**` and `http://localhost:5173/**`.
-- **SMTP**: Amazon SES, see "AWS" below. The built-in sender only mails project members and is limited to a few e-mails per hour — registration will not work without this.
-- **Email Templates** → *Magic Link* and *Confirm signup*: paste `supabase/templates/magic_link.html` (it shows the 6-digit `{{ .Token }}` code and the link).
-- **Rate limits**: with custom SMTP Supabase still caps "emails sent per hour" (30 by default). Raise it to about 500 before registration opens.
+- **URL Configuration**: Site URL = `https://usefscience.org`; Redirect URLs =
+  `https://usefscience.org/**`, `https://www.usefscience.org/**`, `https://usef-eight.vercel.app/**`
+  (Vercel's own address, kept as a fallback) and `http://localhost:5173/**`.
+- **Sign In / Providers → Google**: switch on, paste the Client ID and Client Secret (below).
+  Leave the **Email** provider switched on: Telegram sign-in uses it internally (a magic-link token
+  that is never mailed).
 
-Telegram login: create a bot in @BotFather, run `/setdomain` with the production domain (the widget does not work on localhost), put the bot username in `VITE_TELEGRAM_BOT`. Leave it empty to show e-mail sign-in only.
+**Google sign-in** (Google Cloud Console, signed in as the USEF Google account):
+
+1. Create a project `USEF`. *Google Auth Platform → Branding*: app name `USEF`, support e-mail,
+   authorised domains `ibyfxlsrqbmrkyrywxab.supabase.co` and `usefscience.org`.
+2. *Clients → Create client → Web application*.
+   Authorised JavaScript origins: `https://usefscience.org`, `https://www.usefscience.org`,
+   `https://usef-eight.vercel.app`, `http://localhost:5173`.
+   Authorised redirect URI: `https://ibyfxlsrqbmrkyrywxab.supabase.co/auth/v1/callback`.
+3. *Audience → Publish app*. In "Testing" mode only the listed test users can sign in and every
+   student gets an error.
+
+Google blocks sign-in inside in-app browsers (Telegram, Instagram). The sign-in page detects them
+and asks the student to open the page in Chrome/Safari or to use Telegram instead.
+
+A student who signs in once with Google and once with Telegram gets two separate accounts; the page
+says so. Telegram accounts have a placeholder address `tg<id>@telegram.usef.invalid`, so reminders
+by e-mail reach only Google users.
+
+**Telegram login**: create a bot in @BotFather, run `/setdomain` with `usefscience.org` (the widget does not work on localhost), put the bot username in `VITE_TELEGRAM_BOT` and the token in
+`npx supabase secrets set TELEGRAM_BOT_TOKEN=…`. Leave `VITE_TELEGRAM_BOT` empty to show Google only.
 
 Vercel → Project → Settings → Environment Variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_TELEGRAM_BOT`.
 
-## AWS (S3 for PDFs, SES for e-mail)
+## AWS (S3 for PDFs)
 
-Use one region for both, e.g. `eu-central-1` (Frankfurt). Replace `CHANGE-ME-BUCKET` and
-`CHANGE-ME-DOMAIN` in the files under `aws/` first. The bucket name must be globally unique.
+Bucket `usefscience-loyihalar`, region `eu-central-1` (Frankfurt).
 
 **S3: project PDFs.** The browser uploads straight to S3 with a one-time form that the
 `submission-file` function signs (PDF only, up to 20 MB, only into the student's own team folder,
 only before the deadline). The bucket stays private; AWS keys live only in Supabase secrets.
 
-```
-aws s3api create-bucket --bucket CHANGE-ME-BUCKET --region eu-central-1 --create-bucket-configuration LocationConstraint=eu-central-1
-aws s3api put-public-access-block --bucket CHANGE-ME-BUCKET --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
-aws s3api put-bucket-cors --bucket CHANGE-ME-BUCKET --cors-configuration file://aws/s3-cors.json
-aws s3api put-bucket-policy --bucket CHANGE-ME-BUCKET --policy file://aws/bucket-policy.json
-aws iam create-user --user-name usef-submissions
-aws iam put-user-policy --user-name usef-submissions --policy-name team-pdfs --policy-document file://aws/iam-policy.json
-aws iam create-access-key --user-name usef-submissions
-npx supabase secrets set S3_BUCKET=CHANGE-ME-BUCKET S3_REGION=eu-central-1 S3_ACCESS_KEY_ID=<AccessKeyId> S3_SECRET_ACCESS_KEY=<SecretAccessKey>
-```
+1. In the AWS console open CloudShell, upload `aws/setup-s3.sh` (Actions → Upload file) and run
+   `bash setup-s3.sh`. It makes the bucket and a user limited to it, and prints an access key once.
+2. Here run `powershell -ExecutionPolicy Bypass -File scripts\s3-connect.ps1` and enter that key.
+   It tries a real upload first and saves the key in Supabase only if that works.
 
-`aws/s3-cors.json` lists the origins allowed to upload. Vercel preview URLs are not in it, so PDF
-upload works only on the production domain and on localhost.
+`ORIGINS` in `aws/setup-s3.sh` lists the addresses allowed to upload; run the script again after
+changing it. Vercel preview URLs are not in it, so PDF upload works only on the production domain
+and on localhost.
 
-**SES: sign-in e-mails** (console, region as above):
-
-1. *Identities → Create identity → Domain*: the site's domain. Add the three DKIM CNAME records to
-   DNS, plus a DMARC record: TXT `_dmarc` = `v=DMARC1; p=none;`.
-2. *Account dashboard → Request production access*: text in `aws/ses-production-access.md`.
-   Until it is approved SES only mails addresses verified in the console. Ask early.
-3. *SMTP settings → Create SMTP credentials*. These are a separate username/password, not the
-   S3 access key.
-4. Supabase → Authentication → Emails → SMTP: host `email-smtp.eu-central-1.amazonaws.com`,
-   port `587`, the SMTP username/password, sender `noreply@<domain>`, name `USEF`.
+`aws/ses-production-access.md` is kept from the time sign-in used e-mail codes through Amazon SES;
+it is not needed while sign-in is Google + Telegram.
 
 ## Running the contest (SQL editor)
 
@@ -79,7 +86,7 @@ select * from public.admin_export;
 ```
 
 Project PDFs are in the S3 bucket as `<team_id>/loyiha.pdf` (`file_path` in `admin_export`).
-Download them all with `aws s3 sync s3://<bucket> ./pdfs`.
+Download them all with `aws s3 sync s3://usefscience-loyihalar ./pdfs`.
 
 All writes go through the SQL functions in the migration; they enforce one team per student,
 the team-size limit, the deadline and who may do what. Clients cannot touch the tables directly.
