@@ -102,6 +102,7 @@ export const PROFILE = {
   adminCommands: [
     { command: 'export', description: 'Ro‘yxatni yuklab olish (CSV)' },
     { command: 'post', description: 'Do‘stlarga yuboriladigan post' },
+    { command: 'tekshir', description: 'Bot kanal va guruhda adminmi — tekshirish' },
     { command: 'eslatma', description: 'Kunlik eslatmalarni yoqish yoki o‘chirish' },
   ],
 };
@@ -232,6 +233,24 @@ export function createBot(d: Deps) {
       `Nomi: ${esc(old.name) || '—'}\nTavsif: ${esc(old.description) || '—'}\nQisqa tavsif: ${esc(old.short) || '—'}`);
   }
 
+  // Without admin rights in every channel nobody can pass the subscription check: show where they are missing.
+  async function checkRights(chatId: number) {
+    const me = await d.tg('getMe', {});
+    const line = async (chat_id: string | number, name: string, right?: string) => {
+      try {
+        const m = await d.tg('getChatMember', { chat_id, user_id: me.id });
+        if (m.status !== 'administrator') return `❌ ${name}: bot admin emas`;
+        return right && !m[right] ? `❌ ${name}: «Taklif havolalari» huquqi yo‘q` : `✅ ${name}`;
+      } catch (e) {
+        console.error('rights check failed', name, e);
+        return `❌ ${name}: bot admin emas`;
+      }
+    };
+    const lines = await Promise.all([
+      ...d.channels.map((c) => line(c, c)), line(d.groupId, 'Yopiq guruh', 'can_invite_users')]);
+    return send(chatId, lines.join('\n'));
+  }
+
   // Organisers' messages. Returns false if this is an ordinary message.
   async function onAdmin(msg: any, text: string): Promise<boolean> {
     const id: number = msg.from.id;
@@ -242,6 +261,7 @@ export function createBot(d: Deps) {
       return true;
     }
     if (text === '/export') { await exportCsv(id); return true; }
+    if (text === '/tekshir') { await checkRights(id); return true; }
     if (text === '/bezak') { await applyProfile(id); return true; }
     if (/^\/eslatma(_on|_off)?$/.test(text)) {
       if (text !== '/eslatma') await d.rpc('webinar_set_reminders', { p_on: text === '/eslatma_on' });
