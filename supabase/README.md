@@ -8,26 +8,30 @@ Run `supabase --help` to see what the CLI can do, or read the [local development
 
 ## Webinar bot (`functions/webinar-bot`)
 
-Entry to the closed webinar, no questions asked: subscription to the required
-channels → a join-request link to the private group. The group admits people only through join
-requests, and the bot approves a request only from an account that passed the check in the bot and is still subscribed,
-so a forwarded link is useless. Data: `public.webinar_registrations` (service role only);
-`/export` in the bot sends admins a CSV.
+Entry to the closed webinar: subscription to every required channel → a post with a personal link →
+4 friends (`WEBINAR_INVITES`) come by that link and subscribe too → a join-request link to the private
+group. The group admits people only through join requests, and the bot approves a request only from an
+account that got this far and is still subscribed, so a forwarded group link is useless.
+Data: `public.webinar_*` (service role only).
+
+Organisers (`WEBINAR_ADMINS`) write to the bot in private:
+- a round video: after a confirmation it goes to everybody, and later to every newcomer;
+- a photo with the caption `/post text` (or just `/post text`): the post people forward; `/post` shows it;
+- `/eslatma_on`, `/eslatma_off`: reminders every 24 hours (10:00–21:00 Tashkent) to those not finished.
+  **Switch them off when the webinar is over;**
+- `/export`: CSV of everybody; `/bezak`: applies the bot's name, description, commands and photo.
+
+Videos and reminders are sent by a cron job in the database (`webinar-tick`, once a minute), about 15 a
+second: 10,000 people take about 11 minutes. Order of release: migrations first, then the function.
 
 1. The bot is an **admin** of every required channel and of the group (with "Invite users").
    In the group, send `/id` to the bot: it answers with the group id and your own id.
-2. Secrets and deploy:
+2. The bot is separate from @usef_app (the site's sign-in), so a spam limit cannot break the site.
+   Its token: `scripts/webinar-bot-connect.ps1`, which also sets the webhook.
+3. Settings and deploy:
    ```
    npx supabase db push
-   npx supabase secrets set WEBINAR_GROUP_ID=-100… WEBINAR_CHANNELS=@usefscience,@sparkscience WEBINAR_ADMINS=<id>,<id> WEBINAR_WEBHOOK_SECRET=<random>
+   npx supabase secrets set WEBINAR_GROUP_ID=-100… WEBINAR_CHANNELS=@one,@two,@three,@four WEBINAR_ADMINS=<id>,<id>
    npx supabase functions deploy webinar-bot --no-verify-jwt
-   ```
-   `TELEGRAM_BOT_TOKEN` is shared with `telegram-auth`.
-3. Point the bot at the function (once):
-   ```
-   curl "https://api.telegram.org/bot<TOKEN>/setWebhook" \
-     -d url=https://<ref>.supabase.co/functions/v1/webinar-bot \
-     -d secret_token=<WEBINAR_WEBHOOK_SECRET> \
-     -d 'allowed_updates=["message","callback_query","chat_join_request"]'
    ```
 4. Revoke the group's other invite links, otherwise people can still come in around the bot.

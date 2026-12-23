@@ -1,74 +1,110 @@
-// Dialogue logic of the webinar bot. No I/O of its own: Telegram calls and the database come in
-// as `deps`, so the same code runs in the edge function (index.ts) and in the tests (bot.test.ts).
+// Dialogue logic of the webinar bot. No I/O of its own: Telegram calls and the database (functions
+// webinar_* from supabase/migrations) come in as `deps`; index.ts wires the real ones.
 //
-// Flow: /start → subscribe to the required channels → "Tekshirish" → a join-request link to the private group. The group admits people only through join requests,
-// and the bot approves a request only from a Telegram account that passed the check here and is still subscribed,
-// so a forwarded link lets nobody else in.
+// Flow: /start → subscribe to every required channel → "Tekshirish" → a post with a personal link →
+// `need` friends come by that link and subscribe too → a join-request link to the private group.
+// The group admits people only through join requests, and the bot approves a request only from an
+// account that got this far and is still subscribed, so a forwarded group link lets nobody else in.
+//
+// tick(), once a minute: round videos for everybody and a reminder every 24 hours for the unfinished.
 
-// The bot used to ask name, grade and region first; such unfinished rows are treated as 'subscribe'.
-export type Step = 'name' | 'grade' | 'region' | 'subscribe' | 'done';
-export interface Registration {
+export interface Person {
   telegram_id: number;
-  telegram_username?: string | null;
-  step: Step;
-  invite_link?: string | null;
-  created_at?: string;
-  completed_at?: string | null;
-  joined_at?: string | null;
-}
-export interface Db {
-  get(id: number): Promise<Registration | null>;
-  save(row: Partial<Registration> & { telegram_id: number }): Promise<void>;
-  all(): Promise<Registration[]>;
+  step: 'subscribe' | 'invite' | 'done';
+  ref_code: string;
+  invited: number; // friends who came by the personal link and subscribed
+  invite_link: string | null;
+  is_new?: boolean;
 }
 export type Tg = (method: string, body: Record<string, unknown>) => Promise<any>;
+export class TgError extends Error {
+  code: number;
+  retryAfter: number; // seconds
+  constructor(message: string, code: number, retryAfter = 0) {
+    super(message);
+    this.code = code;
+    this.retryAfter = retryAfter;
+  }
+}
 export interface Deps {
-  tg: Tg;
+  tg: Tg; // waits and repeats when Telegram is busy
+  tgOnce: Tg; // a single attempt, for tick(), which slows all its messages down together
+  rpc(name: string, args?: Record<string, unknown>): Promise<any>;
   sendFile(chatId: number, filename: string, content: string, caption?: string): Promise<void>;
-  sendCover(chatId: number, caption: string, reply_markup: unknown): Promise<void>; // the welcome picture
+  sendCover(chatId: number, caption: string, reply_markup: unknown): Promise<void>; // the default picture
   setAvatar(): Promise<void>;
-  db: Db;
+  username: string; // of the bot, without @
   groupId: number;
   channels: string[]; // '@name'
+  need: number; // friends to invite
   admins: number[];
-  now?: () => Date;
+  sleep?: (ms: number) => Promise<void>;
+  clock?: () => number;
 }
 
+const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
 const T = {
-  welcome:
-    '<b>Assalomu alaykum!</b>\nUSEF yopiq vebinariga qo‘shilish uchun:\n\n' +
-    '1. Quyidagi kanallarga obuna bo‘ling\n2. «Tekshirish» tugmasini bosing\n3. Guruhga shaxsiy havola oling',
+  welcome: (channels: number, need: number) =>
+    '<b>Assalomu alaykum!</b>\nUSEF marafoniga qo‘shilish uchun:\n\n' +
+    `1. Quyidagi ${channels} ta kanalga obuna bo‘ling\n2. «Tekshirish» tugmasini bosing\n` +
+    `3. ${need} nafar do‘stingizni taklif qiling\n4. Yopiq guruhga havola oling`,
   subscribe: '<b>Quyidagi kanallarga obuna bo‘ling</b>\nSo‘ng «Tekshirish» tugmasini bosing.',
   notYet: (list: string) => `Hali obuna bo‘lmagansiz: ${list}`,
   checkFailed: 'Hozir tekshirib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring.',
-  done:
-    '✅ <b>Obuna tasdiqlandi!</b>\n\n' +
+  count: (n: number, need: number) =>
+    `${'🟠'.repeat(Math.min(n, need))}${'⚪️'.repeat(Math.max(need - n, 0))}  <b>${n} / ${need}</b>\nHavola olishga yana <b>${need - n} kishi</b> qoldi.`,
+  countPlain: (n: number, need: number) => `Taklif qilindi: ${n} / ${need}. Havola olishga yana ${need - n} kishi qoldi.`,
+  invite: (count: string, need: number) =>
+    `✅ <b>Obuna tasdiqlandi!</b>\n\nEndi ${need} nafar do‘stingizni taklif qiling: quyidagi postni ularga yuboring.\n\n` +
+    `${count}\n\nDo‘stingiz sizning havolangiz orqali kirib, barcha kanallarga obuna bo‘lsa, hisobga olinadi.`,
+  friendCame: (count: string) => `Do‘stingiz qo‘shildi! 🎉\n\n${count}`,
+  post: 'USEF marafoni!\n\nQatnashish uchun botga kiring, kanallarga obuna bo‘ling va yopiq guruhga havola oling.',
+  done: (enough: boolean) =>
+    `✅ <b>${enough ? 'Hammasi tayyor!' : 'Siz ro‘yxatdasiz!'}</b>\n\n` +
     'Tugmani bosib, guruhga so‘rov yuboring — bot uni o‘zi tasdiqlaydi.\n\n' +
     'Havola faqat siz uchun: boshqa odam u orqali kira olmaydi.',
-  linkLater:
-    '✅ <b>Obuna tasdiqlandi!</b>\n\nGuruh havolasi hali tayyor emas. Birozdan so‘ng /start yuboring — havolani shu yerda olasiz.',
+  linkLater: '✅ <b>Hammasi tayyor!</b>\n\nHozircha havola berib bo‘lmadi. Birozdan so‘ng /start yuboring — havolani shu yerda olasiz.',
   joinButton: 'Guruhga qo‘shilish',
   checkButton: 'Tekshirish',
-  declinedNotRegistered: 'Guruhga kirish uchun avval botda obunani tasdiqlang: /start',
+  shareButton: 'Do‘stlarga yuborish',
+  leftButton: 'Nechta qoldi?',
+  postButton: 'Marafonga qo‘shilish',
+  muteButton: 'Boshqa eslatmang',
+  muted: 'Endi eslatma yubormaymiz. Davom etish uchun: /start',
+  remindSubscribe: 'Marafonga qo‘shilish uchun oz qoldi. Kanallarga obuna bo‘ling va «Tekshirish» tugmasini bosing.',
+  remindInvite: (count: string) => `Marafon guruhiga havola olishga oz qoldi!\n\n${count}\n\nPostni do‘stlaringizga yuboring.`,
+  declinedNotReady: 'Guruhga kirish uchun avval botdagi shartlarni bajaring: /start',
   declinedUnsubscribed: (list: string) =>
     `Guruhga kirish uchun ${list} kanaliga obuna bo‘lishingiz kerak. Obuna bo‘ling va havolani yana bosing.`,
   stale: 'Bu tugma eskirgan.',
+  // organisers
+  noteAsk: (n: number) => `Bu video hozir <b>${n} kishiga</b>, keyin esa har bir yangi kelganga yuboriladi. Yuboraymi?`,
+  noteStarted: (n: number) => `Yuborish boshlandi: ${n} kishi. Tugagach xabar beraman.`,
+  noteDone: (sent: number, failed: number) => `✅ Video yuborildi: ${sent} kishi. Yetib bormadi: ${failed}.`,
+  noteCancelled: 'Bekor qilindi.',
+  noteRetired: 'Bu video endi yangi kelganlarga yuborilmaydi.',
+  postSaved: '✅ Post saqlandi. Odamlar uni shunday ko‘radi:',
+  postNow: 'Hozirgi post. O‘zgartirish: rasm yuboring va izohini <code>/post matn</code> deb boshlang.',
+  postLong: (n: number) => `Matn juda uzun: ${n} belgi. 800 belgigacha bo‘lsin.`,
+  reminders: (on: boolean) => `Eslatmalar: <b>${on ? 'yoqilgan' : 'o‘chirilgan'}</b>.\nYoqish: /eslatma_on\nO‘chirish: /eslatma_off`,
 };
 
-// What people see before they press Start and on the bot's profile page. The same bot signs people in
-// on usefscience.org, so the name stays general. Applied by an organiser with /bezak.
+// What people see before they press Start and on the bot's profile page. Applied by an organiser with /bezak.
 export const PROFILE = {
-  name: 'USEF',
+  name: 'USEF Marafon',
   description:
-    'USEF yopiq vebinariga kirish boti.\n\n' +
-    'Kanallarimizga obuna bo‘ling va vebinar guruhiga shaxsiy havola oling.\n\n' +
+    'USEF marafoniga kirish boti.\n\n' +
+    'Kanallarimizga obuna bo‘ling, do‘stlaringizni taklif qiling va yopiq guruhga havola oling.\n\n' +
     'Boshlash uchun pastdagi tugmani bosing.',
-  short: 'USEF yopiq vebinari: kanallarga obuna bo‘ling va guruhga shaxsiy havola oling.',
-  commands: [{ command: 'start', description: 'Vebinar guruhiga havola olish' }],
-  adminCommands: [{ command: 'export', description: 'Ro‘yxatni yuklab olish (CSV)' }],
+  short: 'USEF marafoni: obuna bo‘ling, do‘stlarni taklif qiling va guruhga havola oling.',
+  commands: [{ command: 'start', description: 'Marafon guruhiga havola olish' }],
+  adminCommands: [
+    { command: 'export', description: 'Ro‘yxatni yuklab olish (CSV)' },
+    { command: 'post', description: 'Do‘stlarga yuboriladigan post' },
+    { command: 'eslatma', description: 'Kunlik eslatmalarni yoqish yoki o‘chirish' },
+  ],
 };
-
-const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 export function normalizeChannel(s: string): string {
   const t = s.trim().replace(/^https?:\/\/t\.me\//i, '').replace(/^@/, '').replace(/\/.*$/, '');
@@ -79,54 +115,90 @@ const csvCell = (v: unknown) => {
   const s = v == null ? '' : String(v);
   return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
+// The person stopped the bot or deleted the account: writing again is pointless.
+const isGone = (e: unknown) => e instanceof TgError && (e.code === 403 || (e.code === 400 && /chat not found|user is deactivated/i.test(e.message)));
 
 export function createBot(d: Deps) {
-  const now = d.now ?? (() => new Date());
-  const send = (chat_id: number, text: string, reply_markup?: unknown) =>
-    d.tg('sendMessage', { chat_id, text, parse_mode: 'HTML', disable_web_page_preview: true, ...(reply_markup ? { reply_markup } : {}) });
+  const sleep = d.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const clock = d.clock ?? (() => Date.now());
+  const sendBy = (tg: Tg) => (chat_id: number, text: string, reply_markup?: unknown) =>
+    tg('sendMessage', { chat_id, text, parse_mode: 'HTML', disable_web_page_preview: true, ...(reply_markup ? { reply_markup } : {}) });
+  const send = sendBy(d.tg);
+  const sendOnce = sendBy(d.tgOnce);
+  const isAdmin = (id: number) => d.admins.includes(id);
+  const refLink = (p: Person) => `https://t.me/${d.username}?start=${p.ref_code}`;
+  const counter = (p: Person) => T.count(p.invited, d.need);
 
-  const subscribeKeyboard = () => ({
-    inline_keyboard: [
-      ...d.channels.map((c) => [{ text: c, url: `https://t.me/${c.slice(1)}` }]),
-      [{ text: T.checkButton, callback_data: 'check', style: 'success' }],
-    ],
-  });
-  const linkKeyboard = (url: string) => ({ inline_keyboard: [[{ text: T.joinButton, url, style: 'primary' }]] });
+  const subscribeRows = () => [
+    ...d.channels.map((c) => [{ text: c, url: `https://t.me/${c.slice(1)}` }]),
+    [{ text: T.checkButton, callback_data: 'check', style: 'success' }],
+  ];
+  const inviteRows = (p: Person) => [
+    [{ text: T.shareButton, url: `https://t.me/share/url?url=${encodeURIComponent(refLink(p))}&text=${encodeURIComponent(T.post)}`, style: 'primary' }],
+    [{ text: T.leftButton, callback_data: 'left' }],
+  ];
+  const keyboard = (inline_keyboard: unknown[][]) => ({ inline_keyboard });
+  const muteRow = [{ text: T.muteButton, callback_data: 'mute' }];
 
   // Channels the user is NOT subscribed to. Throws if Telegram refuses to answer (bot not admin, typo).
   async function missingChannels(userId: number): Promise<string[]> {
-    const missing: string[] = [];
-    for (const chat_id of d.channels) {
+    const ok = await Promise.all(d.channels.map(async (chat_id) => {
       const m = await d.tg('getChatMember', { chat_id, user_id: userId });
-      const ok = ['creator', 'administrator', 'member'].includes(m.status) || (m.status === 'restricted' && m.is_member);
-      if (!ok) missing.push(chat_id);
-    }
-    return missing;
+      return ['creator', 'administrator', 'member'].includes(m.status) || (m.status === 'restricted' && m.is_member);
+    }));
+    return d.channels.filter((_, i) => !ok[i]);
   }
 
-  async function sendLink(row: Registration, chatId: number) {
-    let link = row.invite_link;
+  async function sendLink(p: Person, chatId: number, enough = false) {
+    let link = p.invite_link;
     if (!link) {
       try {
         const res = await d.tg('createChatInviteLink', {
-          chat_id: d.groupId, creates_join_request: true, name: `tg ${row.telegram_id}`.slice(0, 32),
+          chat_id: d.groupId, creates_join_request: true, name: `tg ${p.telegram_id}`.slice(0, 32),
         });
         link = res.invite_link as string;
       } catch (e) {
-        // Group not set yet, or the bot lost its admin rights there: say so instead of going silent.
+        // The bot lost its admin rights in the group, or Telegram is busy: say so instead of going silent.
         console.error('createChatInviteLink failed', e);
         return send(chatId, T.linkLater);
       }
-      await d.db.save({ telegram_id: row.telegram_id, invite_link: link });
+      await d.rpc('webinar_set', { p_id: p.telegram_id, p_patch: { invite_link: link } });
     }
-    return send(chatId, T.done, linkKeyboard(link));
+    return send(chatId, T.done(enough), keyboard([[{ text: T.joinButton, url: link, style: 'primary' }]]));
   }
 
   // The picture is decoration: if it cannot be sent, the text alone must still arrive.
-  async function welcome(chatId: number) {
-    try { await d.sendCover(chatId, T.welcome, subscribeKeyboard()); } catch (e) {
-      console.error('sendCover failed', e);
-      await send(chatId, T.welcome, subscribeKeyboard());
+  async function withPicture(chatId: number, text: string, markup: unknown, photo?: string | null) {
+    try {
+      if (photo) await d.tg('sendPhoto', { chat_id: chatId, photo, caption: text, parse_mode: 'HTML', reply_markup: markup });
+      else await d.sendCover(chatId, text, markup);
+    } catch (e) {
+      if (isGone(e)) throw e;
+      console.error('picture not sent', e);
+      await send(chatId, text, markup);
+    }
+  }
+  const welcome = (chatId: number) => withPicture(chatId, T.welcome(d.channels.length, d.need), keyboard(subscribeRows()));
+
+  // The post to forward. The link is in the text as well: a copied text keeps it, a button does not.
+  async function sendPost(p: Person, chatId: number) {
+    const s = await d.rpc('webinar_get_settings');
+    const link = refLink(p);
+    return withPicture(chatId, `${esc(s?.post_text || T.post)}\n\n${link}`, keyboard([[{ text: T.postButton, url: link }]]), s?.post_photo);
+  }
+  async function sendInvite(p: Person, chatId: number) {
+    await send(chatId, T.invite(counter(p), d.need), keyboard(inviteRows(p)));
+    return sendPost(p, chatId);
+  }
+
+  async function tellFriend(friend: Person, done: boolean) {
+    try {
+      if (done) await sendLink(friend, friend.telegram_id, true);
+      else if (friend.step === 'invite') await send(friend.telegram_id, T.friendCame(counter(friend)), keyboard(inviteRows(friend)));
+    } catch (e) {
+      // Must not spoil the turn of the person who has just subscribed. /start shows the same any time.
+      if (isGone(e)) await d.rpc('webinar_set', { p_id: friend.telegram_id, p_patch: { blocked: true } });
+      else console.error('friend not told', e);
     }
   }
 
@@ -160,102 +232,206 @@ export function createBot(d: Deps) {
       `Nomi: ${esc(old.name) || '—'}\nTavsif: ${esc(old.description) || '—'}\nQisqa tavsif: ${esc(old.short) || '—'}`);
   }
 
+  // Organisers' messages. Returns false if this is an ordinary message.
+  async function onAdmin(msg: any, text: string): Promise<boolean> {
+    const id: number = msg.from.id;
+    if (msg.video_note) {
+      const { id: note, people } = await d.rpc('webinar_note_draft', { p_file: msg.video_note.file_id, p_by: id });
+      await send(id, T.noteAsk(people), keyboard([[
+        { text: 'Ha, yuborilsin', callback_data: `by:${note}`, style: 'success' }, { text: 'Yo‘q', callback_data: `bn:${note}` }]]));
+      return true;
+    }
+    if (text === '/export') { await exportCsv(id); return true; }
+    if (text === '/bezak') { await applyProfile(id); return true; }
+    if (/^\/eslatma(_on|_off)?$/.test(text)) {
+      if (text !== '/eslatma') await d.rpc('webinar_set_reminders', { p_on: text === '/eslatma_on' });
+      await send(id, T.reminders((await d.rpc('webinar_get_settings')).reminders_on));
+      return true;
+    }
+    if (/^\/post(\s|$)/.test(text)) {
+      const body = text.slice(5).trim();
+      if (body.length > 800) { await send(id, T.postLong(body.length)); return true; }
+      if (body) await d.rpc('webinar_set_post', { p_text: body, p_photo: msg.photo?.at(-1)?.file_id ?? null });
+      await send(id, body ? T.postSaved : T.postNow);
+      await sendPost(await d.rpc('webinar_start', { p_id: id, p_username: msg.from.username ?? null, p_code: null }), id);
+      return true;
+    }
+    return false;
+  }
+
   async function onMessage(msg: any) {
-    if (!msg.from || typeof msg.text !== 'string') return;
+    if (!msg.from) return;
+    const id: number = msg.from.id;
+    const text = String(msg.text ?? msg.caption ?? '').trim();
     // Setup helper: tells the chat id (for WEBINAR_GROUP_ID) and your own id (for WEBINAR_ADMINS).
-    if (/^\/id(@\w+)?$/.test(msg.text.trim())) {
-      return d.tg('sendMessage', { chat_id: msg.chat.id, text: `chat id: ${msg.chat.id}\nsizning id: ${msg.from.id}` });
+    if (/^\/id(@\w+)?$/.test(text)) {
+      return d.tg('sendMessage', { chat_id: msg.chat.id, text: `chat id: ${msg.chat.id}\nsizning id: ${id}` });
     }
     if (msg.chat?.type !== 'private') return;
-    const id: number = msg.from.id;
-    const text: string = msg.text.trim();
-    const row = await d.db.get(id);
+    if (isAdmin(id) && await onAdmin(msg, text)) return;
+    if (typeof msg.text !== 'string') return;
 
-    if (text === '/export' || text.startsWith('/export@')) {
-      if (d.admins.includes(id)) return exportCsv(id);
-    }
-    if (text === '/bezak' && d.admins.includes(id)) return applyProfile(id);
-    if (row?.step === 'done') return sendLink(row, id);
-    await d.db.save({ telegram_id: id, telegram_username: msg.from.username ?? null, step: 'subscribe' });
+    const start = text.match(/^\/start(?:\s+([A-Za-z0-9]{1,64}))?$/);
+    const p: Person = await d.rpc('webinar_start', { p_id: id, p_username: msg.from.username ?? null, p_code: start?.[1] ?? null });
+    if (p.step === 'done') return sendLink(p, id);
+    if (p.step === 'invite') return sendInvite(p, id);
     // The picture greets once per /start; any other text only repeats what is left to do.
-    if (!row || /^\/start(\s|$)/.test(text)) return welcome(id);
-    return send(id, T.subscribe, subscribeKeyboard());
+    return start || p.is_new ? welcome(id) : send(id, T.subscribe, keyboard(subscribeRows()));
   }
 
   async function onCallback(cb: any) {
     const id: number = cb.from.id;
     const data: string = cb.data ?? '';
-    const chatId: number = cb.message?.chat?.id ?? id;
     const msgId: number | undefined = cb.message?.message_id;
-    const row = await d.db.get(id);
+    // The answer only stops the spinner on the button; an expired one must not stop the work itself.
     const answer = (text?: string, show_alert = false) =>
-      d.tg('answerCallbackQuery', { callback_query_id: cb.id, ...(text ? { text, show_alert } : {}) });
+      d.tg('answerCallbackQuery', { callback_query_id: cb.id, ...(text ? { text, show_alert } : {}) })
+        .catch((e: unknown) => console.error('answerCallbackQuery failed', e));
     // Take the buttons away once they did their job. Works for the picture and for plain text.
     const settle = () => msgId
-      ? d.tg('editMessageReplyMarkup', { chat_id: chatId, message_id: msgId, reply_markup: { inline_keyboard: [] } }).catch(() => {})
+      ? d.tg('editMessageReplyMarkup', { chat_id: id, message_id: msgId, reply_markup: { inline_keyboard: [] } }).catch(() => {})
       : Promise.resolve();
 
-    if (data === 'check' && row?.step === 'done') {
-      await answer();
-      return sendLink(row, chatId);
+    const note = data.match(/^b([ynx]):(\d+)$/);
+    if (note) {
+      if (!isAdmin(id)) return answer(T.stale);
+      const p_id = Number(note[2]);
+      await answer(); await settle();
+      if (note[1] === 'x') { await d.rpc('webinar_note_retire', { p_id }); return send(id, T.noteRetired); }
+      if (note[1] === 'n') return (await d.rpc('webinar_note_cancel', { p_id })) ? send(id, T.noteCancelled) : undefined;
+      const people = await d.rpc('webinar_note_start', { p_id });
+      return people == null ? undefined : send(id, T.noteStarted(people)); // null: pressed twice
     }
-    if (data === 'check') {
+
+    const p: Person = await d.rpc('webinar_start', { p_id: id, p_username: cb.from.username ?? null, p_code: null });
+    if (data === 'mute') {
+      await d.rpc('webinar_set', { p_id: id, p_patch: { reminders_off: true } });
+      return answer(T.muted, true);
+    }
+    if (data === 'left' && p.step === 'invite') return answer(T.countPlain(p.invited, d.need), true);
+    if (data === 'check' && p.step === 'subscribe') {
       let missing: string[];
       try { missing = await missingChannels(id); } catch (e) {
         console.error('getChatMember failed', e);
         return answer(T.checkFailed, true);
       }
       if (missing.length) return answer(T.notYet(missing.join(', ')), true);
-      const done = { telegram_id: id, telegram_username: cb.from.username ?? null, step: 'done' as const, completed_at: now().toISOString() };
-      await d.db.save(done);
-      await answer();
-      await settle();
-      return sendLink({ ...row, ...done }, chatId);
+      const r = await d.rpc('webinar_subscribed', { p_id: id, p_need: d.need });
+      await answer(); await settle();
+      if (r.friend) await tellFriend(r.friend, r.friend_done);
+      return r.me.step === 'done' ? sendLink(r.me, id, true) : sendInvite(r.me, id);
     }
-    // Buttons of the old questions (grade, region): show what is needed now.
-    await answer(T.stale);
-    if (row?.step === 'done') return sendLink(row, chatId);
-    return send(chatId, T.subscribe, subscribeKeyboard());
+    // Pressed on an old message: show where the person stands now.
+    await answer();
+    if (p.step === 'done') return sendLink(p, id);
+    if (p.step === 'invite') return sendInvite(p, id);
+    return send(id, T.subscribe, keyboard(subscribeRows()));
   }
 
   async function onJoinRequest(req: any) {
     if (req.chat?.id !== d.groupId) return;
     const id: number = req.from.id;
     const dm: number = req.user_chat_id ?? id;
-    const row = await d.db.get(id);
+    const p: Person | null = await d.rpc('webinar_person', { p_id: id });
     const decline = (text: string) =>
       d.tg('declineChatJoinRequest', { chat_id: d.groupId, user_id: id })
         .then(() => d.tg('sendMessage', { chat_id: dm, text }).catch(() => {}));
 
-    if (row?.step !== 'done') return decline(T.declinedNotRegistered);
+    if (p?.step !== 'done') return decline(T.declinedNotReady);
     let missing: string[];
     try { missing = await missingChannels(id); } catch (e) {
+      if (e instanceof TgError && e.code === 429) throw e; // Telegram is busy: it will bring the request again
       // Cannot check right now: leave the request pending, an admin can approve it by hand.
       console.error('getChatMember failed on join request', e);
       return;
     }
     if (missing.length) return decline(T.declinedUnsubscribed(missing.join(', ')));
     await d.tg('approveChatJoinRequest', { chat_id: d.groupId, user_id: id });
-    await d.db.save({ telegram_id: id, joined_at: now().toISOString() });
+    await d.rpc('webinar_set', { p_id: id, p_patch: { joined_at: new Date(clock()).toISOString() } });
   }
 
   async function exportCsv(chatId: number) {
-    const rows = await d.db.all();
-    const head = ['telegram_id', 'username', 'holat', 'obuna_tasdiqlangan', 'guruhga_kirgan'];
+    const rows: any[] = [];
+    for (let after = 0; ;) {
+      const part = await d.rpc('webinar_export', { p_after: after, p_limit: 5000 });
+      rows.push(...part);
+      if (part.length < 5000) break;
+      after = part.at(-1).telegram_id;
+    }
+    const head = ['telegram_id', 'username', 'holat', 'taklif_qilgan', 'kim_taklif_qilgan', 'boshlagan', 'obuna_bolgan', 'havola_olgan', 'guruhga_kirgan', 'botni_toxtatgan'];
+    const state = { subscribe: 'obuna kutilmoqda', invite: 'do‘st taklif qilmoqda', done: 'tayyor' } as Record<string, string>;
     const lines = rows.map((r) => [
-      r.telegram_id, r.telegram_username ? '@' + r.telegram_username : '', r.step === 'done' ? 'tayyor' : 'obuna kutilmoqda',
-      r.completed_at ?? '', r.joined_at ?? '',
+      r.telegram_id, r.telegram_username ? '@' + r.telegram_username : '', state[r.step], r.invited, r.invited_by,
+      r.created_at, r.subscribed_at, r.completed_at, r.joined_at, r.blocked ? 'ha' : '',
     ].map(csvCell).join(','));
-    const done = rows.filter((r) => r.step === 'done').length;
-    const joined = rows.filter((r) => r.joined_at).length;
+    const n = (f: (r: any) => unknown) => rows.filter(f).length;
     // BOM so Excel opens the Uzbek letters correctly
-    await d.sendFile(chatId, 'vebinar.csv', '\uFEFF' + [head.join(','), ...lines].join('\n'),
-      `Jami: ${rows.length} · obunasi tasdiqlangan: ${done} · guruhda: ${joined}`);
+    await d.sendFile(chatId, 'marafon.csv', '\uFEFF' + [head.join(','), ...lines].join('\n'),
+      `Jami: ${rows.length} · obuna: ${n((r) => r.subscribed_at)} · havola olgan: ${n((r) => r.step === 'done')} · guruhda: ${n((r) => r.joined_at)}`);
   }
 
-  return async function handle(update: any) {
-    if (update.message) return onMessage(update.message);
-    if (update.callback_query) return onCallback(update.callback_query);
-    if (update.chat_join_request) return onJoinRequest(update.chat_join_request);
-  };
+  // Background sending. Stays below Telegram's ~30 messages a second, so people who are talking to the
+  // bot at the same moment still get answers. Works for `budget` ms; the next tick continues.
+  async function tick(budget = 40_000, perSecond = 15) {
+    const until = clock() + budget;
+    let pausedUntil = 0;
+    async function run<J extends { telegram_id: number }>(jobs: J[], one: (j: J) => Promise<unknown>) {
+      const tail = new Map<number, Promise<unknown>>(); // one person's messages keep their order
+      return Promise.all(jobs.map(async (j, i) => {
+        await sleep(i * 1000 / perSecond);
+        const before = tail.get(j.telegram_id);
+        const work = (async () => {
+          await before;
+          for (let attempt = 1; ; attempt++) {
+            while (clock() < pausedUntil) await sleep(pausedUntil - clock());
+            try { await one(j); return { ...j, status: 'sent', blocked: false }; } catch (e) {
+              if (e instanceof TgError && e.code === 429 && attempt < 4) {
+                pausedUntil = Math.max(pausedUntil, clock() + e.retryAfter * 1000);
+                continue;
+              }
+              if (!isGone(e)) console.error('background message failed', e);
+              // still told to wait: back to the queue, not lost
+              const later = e instanceof TgError && e.code === 429;
+              return { ...j, status: later ? 'pending' : 'failed', blocked: isGone(e) };
+            }
+          }
+        })();
+        tail.set(j.telegram_id, work);
+        return work;
+      }));
+    }
+
+    while (clock() < until) {
+      const jobs = await d.rpc('webinar_note_claim', { p_limit: 30 });
+      if (!jobs.length) break;
+      const results = await run(jobs as { telegram_id: number; broadcast_id: number; file_id: string }[],
+        (j) => d.tgOnce('sendVideoNote', { chat_id: j.telegram_id, video_note: j.file_id }));
+      await d.rpc('webinar_note_result', { p_results: results });
+    }
+    for (const f of await d.rpc('webinar_note_finished')) {
+      await send(f.created_by, T.noteDone(f.sent, f.failed), keyboard([[{ text: 'Yangilarga yuborilmasin', callback_data: `bx:${f.id}` }]]))
+        .catch((e: unknown) => console.error('report failed', e));
+    }
+    while (clock() < until) {
+      const people: Person[] = await d.rpc('webinar_reminder_claim', { p_limit: 30 });
+      if (!people.length) break;
+      const results = await run(people, (p) => p.step === 'invite'
+        ? sendOnce(p.telegram_id, T.remindInvite(counter(p)), keyboard([...inviteRows(p), muteRow]))
+        : sendOnce(p.telegram_id, T.remindSubscribe, keyboard([...subscribeRows(), muteRow])));
+      for (const r of results) if (r.blocked) await d.rpc('webinar_set', { p_id: r.telegram_id, p_patch: { blocked: true } });
+    }
+  }
+
+  async function handle(update: any) {
+    try {
+      if (update.message) return await onMessage(update.message);
+      if (update.callback_query) return await onCallback(update.callback_query);
+      if (update.chat_join_request) return await onJoinRequest(update.chat_join_request);
+    } catch (e) {
+      const id = update.message?.from?.id ?? update.callback_query?.from?.id;
+      if (!id || !isGone(e)) throw e;
+      await d.rpc('webinar_set', { p_id: id, p_patch: { blocked: true } }); // stopped the bot meanwhile
+    }
+  }
+  return { handle, tick };
 }
