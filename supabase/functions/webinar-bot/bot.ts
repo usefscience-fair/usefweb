@@ -46,7 +46,7 @@ const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 
 const T = {
   welcome: (channels: number, need: number) =>
-    '<b>Assalomu alaykum!</b>\nUSEF marafoniga qo‘shilish uchun:\n\n' +
+    '<b>Assalomu alaykum!</b>\n<b>Biggest Admission Marathon</b>’da qatnashish uchun:\n\n' +
     `1. Quyidagi ${channels} ta kanalga obuna bo‘ling\n2. «Tekshirish» tugmasini bosing\n` +
     `3. ${need} nafar do‘stingizni taklif qiling\n4. Yopiq marafon kanaliga havola oling`,
   subscribe: '<b>Quyidagi kanallarga obuna bo‘ling</b>\nSo‘ng «Tekshirish» tugmasini bosing.',
@@ -59,7 +59,7 @@ const T = {
     `✅ <b>Obuna tasdiqlandi!</b>\n\nEndi ${need} nafar do‘stingizni taklif qiling: quyidagi postni ularga yuboring.\n\n` +
     `${count}\n\nDo‘stingiz sizning havolangiz orqali kirib, barcha kanallarga obuna bo‘lsa, hisobga olinadi.`,
   friendCame: (count: string) => `Do‘stingiz qo‘shildi! 🎉\n\n${count}`,
-  post: 'USEF marafoni!\n\nQatnashish uchun botga kiring, kanallarga obuna bo‘ling va yopiq marafon kanaliga havola oling.',
+  post: 'Biggest Admission Marathon!\n\nQatnashish uchun botga kiring, kanallarga obuna bo‘ling va yopiq marafon kanaliga havola oling.',
   done: (enough: boolean) =>
     `✅ <b>${enough ? 'Hammasi tayyor!' : 'Siz ro‘yxatdasiz!'}</b>\n\n` +
     'Tugmani bosib, yopiq kanalga so‘rov yuboring — bot uni o‘zi tasdiqlaydi.\n\n' +
@@ -72,7 +72,7 @@ const T = {
   postButton: 'Marafonga qo‘shilish',
   muteButton: 'Boshqa eslatmang',
   muted: 'Endi eslatma yubormaymiz. Davom etish uchun: /start',
-  remindSubscribe: 'Marafonga qo‘shilish uchun oz qoldi. Kanallarga obuna bo‘ling va «Tekshirish» tugmasini bosing.',
+  remindSubscribe: 'Biggest Admission Marathon’da qatnashishga oz qoldi. Kanallarga obuna bo‘ling va «Tekshirish» tugmasini bosing.',
   remindInvite: (count: string) => `Marafon kanaliga havola olishga oz qoldi!\n\n${count}\n\nPostni do‘stlaringizga yuboring.`,
   declinedNotReady: 'Marafon kanaliga kirish uchun avval botdagi shartlarni bajaring: /start',
   declinedUnsubscribed: (list: string) =>
@@ -92,12 +92,12 @@ const T = {
 
 // What people see before they press Start and on the bot's profile page. Applied by an organiser with /bezak.
 export const PROFILE = {
-  name: 'USEF Marafon',
+  name: 'Biggest Admission Marathon',
   description:
-    'USEF marafoniga kirish boti.\n\n' +
+    'Biggest Admission Marathon’ga kirish boti.\n\n' +
     'Kanallarimizga obuna bo‘ling, do‘stlaringizni taklif qiling va yopiq marafon kanaliga havola oling.\n\n' +
     'Boshlash uchun pastdagi tugmani bosing.',
-  short: 'USEF marafoni: obuna bo‘ling, do‘stlarni taklif qiling va yopiq kanalga havola oling.',
+  short: 'Biggest Admission Marathon: obuna bo‘ling, do‘stlarni taklif qiling va yopiq kanalga havola oling.',
   commands: [{ command: 'start', description: 'Marafon kanaliga havola olish' }],
   adminCommands: [
     { command: 'export', description: 'Ro‘yxatni yuklab olish (CSV)' },
