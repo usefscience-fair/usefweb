@@ -31,7 +31,7 @@ export interface Deps {
   tgOnce: Tg; // a single attempt, for tick(), which slows all its messages down together
   rpc(name: string, args?: Record<string, unknown>): Promise<any>;
   sendFile(chatId: number, filename: string, content: string, caption?: string): Promise<void>;
-  sendCover(chatId: number, caption: string, reply_markup: unknown): Promise<void>; // the default picture
+  sendPicture(which: 'cover' | 'post', chatId: number, caption: string, reply_markup: unknown): Promise<void>; // built-in ones
   setAvatar(): Promise<void>;
   username: string; // of the bot, without @
   groupId: number;
@@ -59,7 +59,9 @@ const T = {
     `✅ <b>Obuna tasdiqlandi!</b>\n\nEndi ${need} nafar do‘stingizni taklif qiling: quyidagi postni ularga yuboring.\n\n` +
     `${count}\n\nDo‘stingiz sizning havolangiz orqali kirib, barcha kanallarga obuna bo‘lsa, hisobga olinadi.`,
   friendCame: (count: string) => `Do‘stingiz qo‘shildi! 🎉\n\n${count}`,
-  post: 'Biggest Admission Marathon!\n\nQatnashish uchun botga kiring, kanallarga obuna bo‘ling va yopiq marafon kanaliga havola oling.',
+  // a placeholder until the organisers send theirs with /post
+  post: 'Biggest Admission Marathon!\n\nUniversitetga topshirish bo‘yicha yopiq marafon. Men qatnashaman, siz ham qo‘shiling.\n\n' +
+    '1. Botga kiring\n2. Kanallarga obuna bo‘ling\n3. Do‘stlaringizni taklif qiling\n4. Yopiq kanalga havola oling',
   done: (enough: boolean) =>
     `✅ <b>${enough ? 'Hammasi tayyor!' : 'Siz ro‘yxatdasiz!'}</b>\n\n` +
     'Tugmani bosib, yopiq kanalga so‘rov yuboring — bot uni o‘zi tasdiqlaydi.\n\n' +
@@ -94,7 +96,7 @@ const T = {
 export const PROFILE = {
   name: 'Biggest Admission Marathon',
   description:
-    'Biggest Admission Marathon’ga kirish boti.\n\n' +
+    'Biggest Admission Marathon — universitetga topshirish bo‘yicha yopiq marafon.\n\n' +
     'Kanallarimizga obuna bo‘ling, do‘stlaringizni taklif qiling va yopiq marafon kanaliga havola oling.\n\n' +
     'Boshlash uchun pastdagi tugmani bosing.',
   short: 'Biggest Admission Marathon: obuna bo‘ling, do‘stlarni taklif qiling va yopiq kanalga havola oling.',
@@ -169,23 +171,23 @@ export function createBot(d: Deps) {
   }
 
   // The picture is decoration: if it cannot be sent, the text alone must still arrive.
-  async function withPicture(chatId: number, text: string, markup: unknown, photo?: string | null) {
+  async function withPicture(which: 'cover' | 'post', chatId: number, text: string, markup: unknown, photo?: string | null) {
     try {
       if (photo) await d.tg('sendPhoto', { chat_id: chatId, photo, caption: text, parse_mode: 'HTML', reply_markup: markup });
-      else await d.sendCover(chatId, text, markup);
+      else await d.sendPicture(which, chatId, text, markup);
     } catch (e) {
       if (isGone(e)) throw e;
       console.error('picture not sent', e);
       await send(chatId, text, markup);
     }
   }
-  const welcome = (chatId: number) => withPicture(chatId, T.welcome(d.channels.length, d.need), keyboard(subscribeRows()));
+  const welcome = (chatId: number) => withPicture('cover', chatId, T.welcome(d.channels.length, d.need), keyboard(subscribeRows()));
 
   // The post to forward. The link is in the text as well: a copied text keeps it, a button does not.
   async function sendPost(p: Person, chatId: number) {
     const s = await d.rpc('webinar_get_settings');
     const link = refLink(p);
-    return withPicture(chatId, `${esc(s?.post_text || T.post)}\n\n${link}`, keyboard([[{ text: T.postButton, url: link }]]), s?.post_photo);
+    return withPicture('post', chatId, `${esc(s?.post_text || T.post)}\n\n${link}`, keyboard([[{ text: T.postButton, url: link }]]), s?.post_photo);
   }
   async function sendInvite(p: Person, chatId: number) {
     await send(chatId, T.invite(counter(p), d.need), keyboard(inviteRows(p)));

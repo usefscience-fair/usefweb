@@ -17,7 +17,7 @@
 // The bot must be an admin of every channel in WEBINAR_CHANNELS (to check subscriptions) and of
 // the group, with "Invite users" (to make links and approve join requests). Setup: supabase/README.md.
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { AVATAR_JPG, COVER_JPG } from './art.ts';
+import { AVATAR_JPG, COVER_JPG, POST_JPG } from './art.ts';
 import { createBot, normalizeChannel, TgError } from './bot.ts';
 
 const env = (k: string) => Deno.env.get(k) ?? '';
@@ -60,16 +60,17 @@ async function sendFile(chatId: number, filename: string, content: string, capti
 const jpg = (b64: string) => new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: 'image/jpeg' });
 const upload = (method: string, form: FormData) => call(method, () => ({ body: form }));
 // Telegram keeps an uploaded picture under a file_id; reuse it while this instance is warm.
-let coverId = '';
-async function sendCover(chatId: number, caption: string, reply_markup: unknown) {
+const pictures = { cover: { file: COVER_JPG, id: '' }, post: { file: POST_JPG, id: '' } };
+async function sendPicture(which: 'cover' | 'post', chatId: number, caption: string, reply_markup: unknown) {
+  const picture = pictures[which];
   const form = new FormData();
   form.append('chat_id', String(chatId));
   form.append('caption', caption);
   form.append('parse_mode', 'HTML');
   form.append('reply_markup', JSON.stringify(reply_markup));
-  if (coverId) form.append('photo', coverId); else form.append('photo', jpg(COVER_JPG), 'usef.jpg');
+  if (picture.id) form.append('photo', picture.id); else form.append('photo', jpg(picture.file), 'marathon.jpg');
   const sent = await upload('sendPhoto', form);
-  coverId = sent.photo?.at(-1)?.file_id ?? '';
+  picture.id = sent.photo?.at(-1)?.file_id ?? '';
 }
 async function setAvatar() {
   const form = new FormData();
@@ -96,7 +97,7 @@ function sameSecret(got: string, want: string): boolean {
 }
 
 const bot = createBot({
-  tg, tgOnce, rpc, sendFile, sendCover, setAvatar,
+  tg, tgOnce, rpc, sendFile, sendPicture, setAvatar,
   username: BOT,
   need: Number(env('WEBINAR_INVITES') || 4),
   groupId: Number(env('WEBINAR_GROUP_ID')),
