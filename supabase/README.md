@@ -20,7 +20,8 @@ Organisers (`WEBINAR_ADMINS`) write to the bot in private:
 - `/eslatma_on`, `/eslatma_off`: reminders every 24 hours (10:00–21:00 Tashkent) to those not finished.
   **Switch them off when the webinar is over;**
 - `/tekshir`: is the bot still an admin of every channel and of the group;
-- `/export`: CSV of everybody; `/bezak`: applies the bot's name, description, commands and photo.
+- `/export`: CSV of everybody; `/bezak`: applies the bot's description, commands and photo (the name: @BotFather).
+  Without a chat: POST with `x-webinar-tick` and `{"do":"dress"}`, or `{"do":"look"}` to only read the profile and rights.
 
 Videos and reminders are sent by a cron job in the database (`webinar-tick`, once a minute), about 15 a
 second: 10,000 people take about 11 minutes. Order of release: migrations first, then the function.

@@ -92,9 +92,9 @@ const T = {
   reminders: (on: boolean) => `Eslatmalar: <b>${on ? 'yoqilgan' : 'o‘chirilgan'}</b>.\nYoqish: /eslatma_on\nO‘chirish: /eslatma_off`,
 };
 
-// What people see before they press Start and on the bot's profile page. Applied by an organiser with /bezak.
+// What people see before they press Start and on the bot's profile page. Applied by an organiser with /bezak
+// or by the service request {"do":"dress"} (index.ts). The name is left to @BotFather.
 export const PROFILE = {
-  name: 'Biggest Admission Marathon',
   description:
     'Biggest Admission Marathon — universitetga topshirish bo‘yicha yopiq marafon.\n\n' +
     'Kanallarimizga obuna bo‘ling, do‘stlaringizni taklif qiling va yopiq marafon kanaliga havola oling.\n\n' +
@@ -205,24 +205,25 @@ export function createBot(d: Deps) {
     }
   }
 
+  async function profileNow() {
+    const read = async (method: string, key: string) => {
+      try { return String((await d.tg(method, {}))?.[key] ?? ''); } catch { return '?'; }
+    };
+    const [name, description, short] = await Promise.all([
+      read('getMyName', 'name'), read('getMyDescription', 'description'), read('getMyShortDescription', 'short_description')]);
+    return `Nomi: ${esc(name) || '—'}\nTavsif: ${esc(description) || '—'}\nQisqa tavsif: ${esc(short) || '—'}`;
+  }
+
   // Applies PROFILE and the photo, step by step, and reports each result with the previous text.
-  async function applyProfile(chatId: number) {
-    const before = async (method: string, key: string) => {
-      try { return String((await d.tg(method, {}))?.[key] ?? ''); } catch { return ''; }
-    };
-    const old = {
-      name: await before('getMyName', 'name'),
-      description: await before('getMyDescription', 'description'),
-      short: await before('getMyShortDescription', 'short_description'),
-    };
+  async function applyProfile(organisers: number[]) {
+    const old = await profileNow();
     const steps: [string, () => Promise<unknown>][] = [
-      ['Nomi', () => d.tg('setMyName', { name: PROFILE.name })],
       ['Tavsif', () => d.tg('setMyDescription', { description: PROFILE.description })],
       ['Qisqa tavsif', () => d.tg('setMyShortDescription', { short_description: PROFILE.short })],
       ['Buyruqlar', () => d.tg('setMyCommands', { commands: PROFILE.commands })],
-      ['Tashkilotchi buyruqlari', () => d.tg('setMyCommands', {
-        commands: [...PROFILE.commands, ...PROFILE.adminCommands], scope: { type: 'chat', chat_id: chatId },
-      })],
+      ...organisers.map((id): [string, () => Promise<unknown>] => ['Tashkilotchi buyruqlari', () => d.tg('setMyCommands', {
+        commands: [...PROFILE.commands, ...PROFILE.adminCommands], scope: { type: 'chat', chat_id: id },
+      })]),
       ['Rasm', () => d.setAvatar()],
     ];
     const lines: string[] = [];
@@ -231,12 +232,11 @@ export function createBot(d: Deps) {
         lines.push(`❌ ${label}: ${esc(e instanceof Error ? e.message : String(e))}`);
       }
     }
-    return send(chatId, `<b>Bot bezagi</b>\n${lines.join('\n')}\n\n<b>Oldingi matnlar</b>\n` +
-      `Nomi: ${esc(old.name) || '—'}\nTavsif: ${esc(old.description) || '—'}\nQisqa tavsif: ${esc(old.short) || '—'}`);
+    return `<b>Bot bezagi</b>\n${lines.join('\n')}\n\n<b>Oldingi matnlar</b>\n${old}`;
   }
 
   // Without admin rights in every channel nobody can pass the subscription check: show where they are missing.
-  async function checkRights(chatId: number) {
+  async function checkRights() {
     const me = await d.tg('getMe', {});
     const line = async (chat_id: string | number, name: string, right?: string) => {
       try {
@@ -250,7 +250,7 @@ export function createBot(d: Deps) {
     };
     const lines = await Promise.all([
       ...d.channels.map((c) => line(c, c)), line(d.groupId, 'Yopiq kanal', 'can_invite_users')]);
-    return send(chatId, lines.join('\n'));
+    return lines.join('\n');
   }
 
   // Organisers' messages. Returns false if this is an ordinary message.
@@ -263,8 +263,8 @@ export function createBot(d: Deps) {
       return true;
     }
     if (text === '/export') { await exportCsv(id); return true; }
-    if (text === '/tekshir') { await checkRights(id); return true; }
-    if (text === '/bezak') { await applyProfile(id); return true; }
+    if (text === '/tekshir') { await send(id, await checkRights()); return true; }
+    if (text === '/bezak') { await send(id, await applyProfile([id])); return true; }
     if (/^\/eslatma(_on|_off)?$/.test(text)) {
       if (text !== '/eslatma') await d.rpc('webinar_set_reminders', { p_on: text === '/eslatma_on' });
       await send(id, T.reminders((await d.rpc('webinar_get_settings')).reminders_on));
@@ -455,5 +455,12 @@ export function createBot(d: Deps) {
       await d.rpc('webinar_set', { p_id: id, p_patch: { blocked: true } }); // stopped the bot meanwhile
     }
   }
-  return { handle, tick };
+  return {
+    handle, tick,
+    // for the service request of index.ts: `look` changes nothing
+    look: async () => `${await profileNow()}
+
+${await checkRights()}`,
+    dress: () => applyProfile(d.admins),
+  };
 }

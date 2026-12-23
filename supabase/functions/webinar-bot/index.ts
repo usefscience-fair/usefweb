@@ -134,6 +134,9 @@ Deno.serve(async (req) => {
   if (tickToken) {
     const s = await rpc('webinar_get_settings');
     if (!sameSecret(tickToken, s?.tick_token ?? '')) return new Response('forbidden', { status: 403 });
+    // {"do":"look"} shows the bot's profile and rights, {"do":"dress"} applies the profile: /tekshir and /bezak without a chat
+    const what = (await req.json().catch(() => ({})))?.do;
+    if (what === 'look' || what === 'dress') return new Response(await bot[what as 'look' | 'dress']());
     // answer at once, the sending goes on in the background
     EdgeRuntime.waitUntil(bot.tick().catch((e) => console.error('tick failed', e)));
     return new Response('ok', { status: 202 });
