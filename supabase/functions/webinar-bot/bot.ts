@@ -2,7 +2,7 @@
 // webinar_* from supabase/migrations) come in as `deps`; index.ts wires the real ones.
 //
 // Flow: /start → subscribe to every required channel → "Tekshirish" → a post with a personal link →
-// `need` friends come by that link and subscribe too → a join-request link to the private group.
+// `need` friends come by that link and subscribe too → a join-request link to the private channel or group (WEBINAR_GROUP_ID).
 // The group admits people only through join requests, and the bot approves a request only from an
 // account that got this far and is still subscribed, so a forwarded group link lets nobody else in.
 //
@@ -48,7 +48,7 @@ const T = {
   welcome: (channels: number, need: number) =>
     '<b>Assalomu alaykum!</b>\nUSEF marafoniga qo‘shilish uchun:\n\n' +
     `1. Quyidagi ${channels} ta kanalga obuna bo‘ling\n2. «Tekshirish» tugmasini bosing\n` +
-    `3. ${need} nafar do‘stingizni taklif qiling\n4. Yopiq guruhga havola oling`,
+    `3. ${need} nafar do‘stingizni taklif qiling\n4. Yopiq marafon kanaliga havola oling`,
   subscribe: '<b>Quyidagi kanallarga obuna bo‘ling</b>\nSo‘ng «Tekshirish» tugmasini bosing.',
   notYet: (list: string) => `Hali obuna bo‘lmagansiz: ${list}`,
   checkFailed: 'Hozir tekshirib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring.',
@@ -59,13 +59,13 @@ const T = {
     `✅ <b>Obuna tasdiqlandi!</b>\n\nEndi ${need} nafar do‘stingizni taklif qiling: quyidagi postni ularga yuboring.\n\n` +
     `${count}\n\nDo‘stingiz sizning havolangiz orqali kirib, barcha kanallarga obuna bo‘lsa, hisobga olinadi.`,
   friendCame: (count: string) => `Do‘stingiz qo‘shildi! 🎉\n\n${count}`,
-  post: 'USEF marafoni!\n\nQatnashish uchun botga kiring, kanallarga obuna bo‘ling va yopiq guruhga havola oling.',
+  post: 'USEF marafoni!\n\nQatnashish uchun botga kiring, kanallarga obuna bo‘ling va yopiq marafon kanaliga havola oling.',
   done: (enough: boolean) =>
     `✅ <b>${enough ? 'Hammasi tayyor!' : 'Siz ro‘yxatdasiz!'}</b>\n\n` +
-    'Tugmani bosib, guruhga so‘rov yuboring — bot uni o‘zi tasdiqlaydi.\n\n' +
+    'Tugmani bosib, yopiq kanalga so‘rov yuboring — bot uni o‘zi tasdiqlaydi.\n\n' +
     'Havola faqat siz uchun: boshqa odam u orqali kira olmaydi.',
   linkLater: '✅ <b>Hammasi tayyor!</b>\n\nHozircha havola berib bo‘lmadi. Birozdan so‘ng /start yuboring — havolani shu yerda olasiz.',
-  joinButton: 'Guruhga qo‘shilish',
+  joinButton: 'Marafon kanaliga qo‘shilish',
   checkButton: 'Tekshirish',
   shareButton: 'Do‘stlarga yuborish',
   leftButton: 'Nechta qoldi?',
@@ -73,10 +73,10 @@ const T = {
   muteButton: 'Boshqa eslatmang',
   muted: 'Endi eslatma yubormaymiz. Davom etish uchun: /start',
   remindSubscribe: 'Marafonga qo‘shilish uchun oz qoldi. Kanallarga obuna bo‘ling va «Tekshirish» tugmasini bosing.',
-  remindInvite: (count: string) => `Marafon guruhiga havola olishga oz qoldi!\n\n${count}\n\nPostni do‘stlaringizga yuboring.`,
-  declinedNotReady: 'Guruhga kirish uchun avval botdagi shartlarni bajaring: /start',
+  remindInvite: (count: string) => `Marafon kanaliga havola olishga oz qoldi!\n\n${count}\n\nPostni do‘stlaringizga yuboring.`,
+  declinedNotReady: 'Marafon kanaliga kirish uchun avval botdagi shartlarni bajaring: /start',
   declinedUnsubscribed: (list: string) =>
-    `Guruhga kirish uchun ${list} kanaliga obuna bo‘lishingiz kerak. Obuna bo‘ling va havolani yana bosing.`,
+    `Marafon kanaliga kirish uchun ${list} kanaliga obuna bo‘lishingiz kerak. Obuna bo‘ling va havolani yana bosing.`,
   stale: 'Bu tugma eskirgan.',
   // organisers
   noteAsk: (n: number) => `Bu video hozir <b>${n} kishiga</b>, keyin esa har bir yangi kelganga yuboriladi. Yuboraymi?`,
@@ -95,14 +95,14 @@ export const PROFILE = {
   name: 'USEF Marafon',
   description:
     'USEF marafoniga kirish boti.\n\n' +
-    'Kanallarimizga obuna bo‘ling, do‘stlaringizni taklif qiling va yopiq guruhga havola oling.\n\n' +
+    'Kanallarimizga obuna bo‘ling, do‘stlaringizni taklif qiling va yopiq marafon kanaliga havola oling.\n\n' +
     'Boshlash uchun pastdagi tugmani bosing.',
-  short: 'USEF marafoni: obuna bo‘ling, do‘stlarni taklif qiling va guruhga havola oling.',
-  commands: [{ command: 'start', description: 'Marafon guruhiga havola olish' }],
+  short: 'USEF marafoni: obuna bo‘ling, do‘stlarni taklif qiling va yopiq kanalga havola oling.',
+  commands: [{ command: 'start', description: 'Marafon kanaliga havola olish' }],
   adminCommands: [
     { command: 'export', description: 'Ro‘yxatni yuklab olish (CSV)' },
     { command: 'post', description: 'Do‘stlarga yuboriladigan post' },
-    { command: 'tekshir', description: 'Bot kanal va guruhda adminmi — tekshirish' },
+    { command: 'tekshir', description: 'Bot kanallarda adminmi — tekshirish' },
     { command: 'eslatma', description: 'Kunlik eslatmalarni yoqish yoki o‘chirish' },
   ],
 };
@@ -240,14 +240,14 @@ export function createBot(d: Deps) {
       try {
         const m = await d.tg('getChatMember', { chat_id, user_id: me.id });
         if (m.status !== 'administrator') return `❌ ${name}: bot admin emas`;
-        return right && !m[right] ? `❌ ${name}: «Taklif havolalari» huquqi yo‘q` : `✅ ${name}`;
+        return right && !m[right] ? `❌ ${name}: «Obunachi qo‘shish» huquqi yo‘q` : `✅ ${name}`;
       } catch (e) {
         console.error('rights check failed', name, e);
         return `❌ ${name}: bot admin emas`;
       }
     };
     const lines = await Promise.all([
-      ...d.channels.map((c) => line(c, c)), line(d.groupId, 'Yopiq guruh', 'can_invite_users')]);
+      ...d.channels.map((c) => line(c, c)), line(d.groupId, 'Yopiq kanal', 'can_invite_users')]);
     return send(chatId, lines.join('\n'));
   }
 
@@ -378,7 +378,7 @@ export function createBot(d: Deps) {
       if (part.length < 5000) break;
       after = part.at(-1).telegram_id;
     }
-    const head = ['telegram_id', 'username', 'holat', 'taklif_qilgan', 'kim_taklif_qilgan', 'boshlagan', 'obuna_bolgan', 'havola_olgan', 'guruhga_kirgan', 'botni_toxtatgan'];
+    const head = ['telegram_id', 'username', 'holat', 'taklif_qilgan', 'kim_taklif_qilgan', 'boshlagan', 'obuna_bolgan', 'havola_olgan', 'kanalga_kirgan', 'botni_toxtatgan'];
     const state = { subscribe: 'obuna kutilmoqda', invite: 'do‘st taklif qilmoqda', done: 'tayyor' } as Record<string, string>;
     const lines = rows.map((r) => [
       r.telegram_id, r.telegram_username ? '@' + r.telegram_username : '', state[r.step], r.invited, r.invited_by,
@@ -387,7 +387,7 @@ export function createBot(d: Deps) {
     const n = (f: (r: any) => unknown) => rows.filter(f).length;
     // BOM so Excel opens the Uzbek letters correctly
     await d.sendFile(chatId, 'marafon.csv', '\uFEFF' + [head.join(','), ...lines].join('\n'),
-      `Jami: ${rows.length} · obuna: ${n((r) => r.subscribed_at)} · havola olgan: ${n((r) => r.step === 'done')} · guruhda: ${n((r) => r.joined_at)}`);
+      `Jami: ${rows.length} · obuna: ${n((r) => r.subscribed_at)} · havola olgan: ${n((r) => r.step === 'done')} · yopiq kanalda: ${n((r) => r.joined_at)}`);
   }
 
   // Background sending. Stays below Telegram's ~30 messages a second, so people who are talking to the

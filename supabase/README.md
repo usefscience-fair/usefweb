@@ -25,8 +25,9 @@ Organisers (`WEBINAR_ADMINS`) write to the bot in private:
 Videos and reminders are sent by a cron job in the database (`webinar-tick`, once a minute), about 15 a
 second: 10,000 people take about 11 minutes. Order of release: migrations first, then the function.
 
-1. The bot is an **admin** of every required channel and of the group (with "Invite users").
-   In the group, send `/id` to the bot: it answers with the group id and your own id.
+1. The bot is an **admin** of every required channel and of the private channel or group (with "Invite users").
+   `WEBINAR_GROUP_ID`: in a group, send `/id` to the bot; for a channel, copy the link of a post,
+   `t.me/c/<number>/1` → `-100<number>`. `/id` in private gives your own id.
 2. The bot is separate from @usef_app (the site's sign-in), so a spam limit cannot break the site.
    Its token: `scripts/webinar-bot-connect.ps1`, which also sets the webhook.
 3. Settings and deploy:
