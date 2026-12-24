@@ -41,7 +41,7 @@ if ($LASTEXITCODE -ne 0) { throw 'supabase secrets set failed' }
 $body = @{
   url = $hookUrl
   secret_token = $hookSecret
-  allowed_updates = @('message', 'callback_query', 'chat_join_request')
+  allowed_updates = @('message', 'callback_query', 'chat_join_request', 'inline_query')
   drop_pending_updates = $true
 } | ConvertTo-Json
 $r = Invoke-RestMethod -Method Post -Uri "$api/setWebhook" -ContentType 'application/json' -Body $body

@@ -31,8 +31,9 @@ export interface Deps {
   tgOnce: Tg; // a single attempt, for tick(), which slows all its messages down together
   rpc(name: string, args?: Record<string, unknown>): Promise<any>;
   sendFile(chatId: number, filename: string, content: string, caption?: string): Promise<void>;
-  sendPicture(which: 'cover' | 'post', chatId: number, caption: string, reply_markup: unknown): Promise<void>; // built-in ones
+  sendPicture(which: 'cover' | 'post', chatId: number, caption: string, reply_markup: unknown): Promise<string>; // built-in ones; gives the file_id
   setAvatar(): Promise<void>;
+  enableSharing(): Promise<void>; // inline mode and its updates
   username: string; // of the bot, without @
   groupId: number;
   channels: string[]; // '@name'
@@ -56,7 +57,9 @@ const T = {
     `${'🟠'.repeat(Math.min(n, need))}${'⚪️'.repeat(Math.max(need - n, 0))}  <b>${n} / ${need}</b>\nHavola olishga yana <b>${need - n} kishi</b> qoldi.`,
   countPlain: (n: number, need: number) => `Taklif qilindi: ${n} / ${need}. Havola olishga yana ${need - n} kishi qoldi.`,
   invite: (count: string, need: number) =>
-    `✅ <b>Obuna tasdiqlandi!</b>\n\nEndi ${need} nafar do‘stingizni taklif qiling: quyidagi postni ularga yuboring.\n\n` +
+    `✅ <b>Obuna tasdiqlandi!</b>\n\nEndi ${need} nafar do‘stingizni taklif qiling.\n\n` +
+    '«Do‘stlarga yuborish» tugmasini bosing, do‘stingizni tanlang va chiqqan rasm ustiga bosing. ' +
+    'Yoki quyidagi postni o‘zingiz ulashing.\n\n' +
     `${count}\n\nDo‘stingiz sizning havolangiz orqali kirib, barcha kanallarga obuna bo‘lsa, hisobga olinadi.`,
   friendCame: (count: string) => `Do‘stingiz qo‘shildi! 🎉\n\n${count}`,
   // a placeholder until the organisers send theirs with /post
@@ -70,6 +73,8 @@ const T = {
   joinButton: 'Marafon kanaliga qo‘shilish',
   checkButton: 'Tekshirish',
   shareButton: 'Do‘stlarga yuborish',
+  shareTitle: 'Postni yuborish',
+  shareStart: 'Avval botga kiring',
   leftButton: 'Nechta qoldi?',
   postButton: 'Marafonga qo‘shilish',
   muteButton: 'Boshqa eslatmang',
@@ -136,8 +141,10 @@ export function createBot(d: Deps) {
     ...d.channels.map((c) => [{ text: c, url: `https://t.me/${c.slice(1)}` }]),
     [{ text: T.checkButton, callback_data: 'check', style: 'success' }],
   ];
-  const inviteRows = (p: Person) => [
-    [{ text: T.shareButton, url: `https://t.me/share/url?url=${encodeURIComponent(refLink(p))}&text=${encodeURIComponent(T.post)}`, style: 'primary' }],
+  // A t.me/share link carries only text. Inline mode sends the whole post, picture and button included: onInlineQuery.
+  const SHARE_TO = { query: '', allow_user_chats: true, allow_group_chats: true, allow_channel_chats: true };
+  const inviteRows = () => [
+    [{ text: T.shareButton, switch_inline_query_chosen_chat: SHARE_TO, style: 'primary' }],
     [{ text: T.leftButton, callback_data: 'left' }],
   ];
   const keyboard = (inline_keyboard: unknown[][]) => ({ inline_keyboard });
@@ -171,10 +178,11 @@ export function createBot(d: Deps) {
   }
 
   // The picture is decoration: if it cannot be sent, the text alone must still arrive.
-  async function withPicture(which: 'cover' | 'post', chatId: number, text: string, markup: unknown, photo?: string | null) {
+  // Gives the file_id of a built-in picture.
+  async function withPicture(which: 'cover' | 'post', chatId: number, text: string, markup: unknown, photo?: string | null): Promise<string | undefined> {
     try {
       if (photo) await d.tg('sendPhoto', { chat_id: chatId, photo, caption: text, parse_mode: 'HTML', reply_markup: markup });
-      else await d.sendPicture(which, chatId, text, markup);
+      else return await d.sendPicture(which, chatId, text, markup);
     } catch (e) {
       if (isGone(e)) throw e;
       console.error('picture not sent', e);
@@ -184,20 +192,41 @@ export function createBot(d: Deps) {
   const welcome = (chatId: number) => withPicture('cover', chatId, T.welcome(d.channels.length, d.need), keyboard(subscribeRows()));
 
   // The post to forward. The link is in the text as well: a copied text keeps it, a button does not.
-  async function sendPost(p: Person, chatId: number) {
+  async function postFor(p: Person) {
     const s = await d.rpc('webinar_get_settings');
     const link = refLink(p);
-    return withPicture('post', chatId, `${esc(s?.post_text || T.post)}\n\n${link}`, keyboard([[{ text: T.postButton, url: link }]]), s?.post_photo);
+    return { s, text: `${esc(s?.post_text || T.post)}\n\n${link}`, markup: keyboard([[{ text: T.postButton, url: link }]]) };
+  }
+  async function sendPost(p: Person, chatId: number) {
+    const { s, text, markup } = await postFor(p);
+    return { s, builtIn: await withPicture('post', chatId, text, markup, s?.post_photo) };
+  }
+  // Shows an organiser the post. Inline mode can send only a picture Telegram already has, so the
+  // built-in one is saved as the post's picture here. Not in sendPost: it could undo a /post made meanwhile.
+  async function showPost(id: number, username: string | null) {
+    const { s, builtIn } = await sendPost(await d.rpc('webinar_start', { p_id: id, p_username: username, p_code: null }), id);
+    if (builtIn) await d.rpc('webinar_set_post', { p_text: s?.post_text ?? null, p_photo: builtIn });
+  }
+  // «Do‘stlarga yuborish»: the person has chosen a chat, offer them their own post there.
+  async function onInlineQuery(q: any) {
+    const p: Person | null = await d.rpc('webinar_person', { p_id: q.from.id });
+    const answer = (results: unknown[], extra = {}) =>
+      d.tg('answerInlineQuery', { inline_query_id: q.id, results, is_personal: true, cache_time: 5, ...extra });
+    if (!p || p.step === 'subscribe') return answer([], { button: { text: T.shareStart, start_parameter: 'post' } });
+    const { s, text, markup } = await postFor(p);
+    return answer([s?.post_photo
+      ? { type: 'photo', id: 'post', photo_file_id: s.post_photo, title: T.shareTitle, caption: text, parse_mode: 'HTML', reply_markup: markup }
+      : { type: 'article', id: 'post', title: T.shareTitle, input_message_content: { message_text: text, parse_mode: 'HTML' }, reply_markup: markup }]);
   }
   async function sendInvite(p: Person, chatId: number) {
-    await send(chatId, T.invite(counter(p), d.need), keyboard(inviteRows(p)));
+    await send(chatId, T.invite(counter(p), d.need), keyboard(inviteRows()));
     return sendPost(p, chatId);
   }
 
   async function tellFriend(friend: Person, done: boolean) {
     try {
       if (done) await sendLink(friend, friend.telegram_id, true);
-      else if (friend.step === 'invite') await send(friend.telegram_id, T.friendCame(counter(friend)), keyboard(inviteRows(friend)));
+      else if (friend.step === 'invite') await send(friend.telegram_id, T.friendCame(counter(friend)), keyboard(inviteRows()));
     } catch (e) {
       // Must not spoil the turn of the person who has just subscribed. /start shows the same any time.
       if (isGone(e)) await d.rpc('webinar_set', { p_id: friend.telegram_id, p_patch: { blocked: true } });
@@ -225,6 +254,7 @@ export function createBot(d: Deps) {
         commands: [...PROFILE.commands, ...PROFILE.adminCommands], scope: { type: 'chat', chat_id: id },
       })]),
       ['Rasm', () => d.setAvatar()],
+      ['Do‘stlarga yuborish tugmasi', () => d.enableSharing()],
     ];
     const lines: string[] = [];
     for (const [label, run] of steps) {
@@ -275,7 +305,7 @@ export function createBot(d: Deps) {
       if (body.length > 800) { await send(id, T.postLong(body.length)); return true; }
       if (body) await d.rpc('webinar_set_post', { p_text: body, p_photo: msg.photo?.at(-1)?.file_id ?? null });
       await send(id, body ? T.postSaved : T.postNow);
-      await sendPost(await d.rpc('webinar_start', { p_id: id, p_username: msg.from.username ?? null, p_code: null }), id);
+      await showPost(id, msg.from.username ?? null);
       return true;
     }
     return false;
@@ -438,7 +468,7 @@ export function createBot(d: Deps) {
       const people: Person[] = await d.rpc('webinar_reminder_claim', { p_limit: 30 });
       if (!people.length) break;
       const results = await run(people, (p) => p.step === 'invite'
-        ? sendOnce(p.telegram_id, T.remindInvite(counter(p)), keyboard([...inviteRows(p), muteRow]))
+        ? sendOnce(p.telegram_id, T.remindInvite(counter(p)), keyboard([...inviteRows(), muteRow]))
         : sendOnce(p.telegram_id, T.remindSubscribe, keyboard([...subscribeRows(), muteRow])));
       for (const r of results) if (r.blocked) await d.rpc('webinar_set', { p_id: r.telegram_id, p_patch: { blocked: true } });
     }
@@ -448,6 +478,7 @@ export function createBot(d: Deps) {
     try {
       if (update.message) return await onMessage(update.message);
       if (update.callback_query) return await onCallback(update.callback_query);
+      if (update.inline_query) return await onInlineQuery(update.inline_query);
       if (update.chat_join_request) return await onJoinRequest(update.chat_join_request);
     } catch (e) {
       const id = update.message?.from?.id ?? update.callback_query?.from?.id;
@@ -458,9 +489,17 @@ export function createBot(d: Deps) {
   return {
     handle, tick,
     // for the service request of index.ts: `look` changes nothing
-    look: async () => `${await profileNow()}
-
-${await checkRights()}`,
-    dress: () => applyProfile(d.admins),
+    look: async () => {
+      const [me, hook, s] = await Promise.all([d.tg('getMe', {}), d.tg('getWebhookInfo', {}), d.rpc('webinar_get_settings')]);
+      return [await profileNow(), await checkRights(), `inline: ${!!me.supports_inline_queries}`,
+        `updates: ${hook.allowed_updates ?? 'default'}`, `waiting: ${hook.pending_update_count}`,
+        `last error: ${hook.last_error_message ?? '—'}`, `post photo: ${!!s.post_photo}`].join('\n');
+    },
+    dress: async () => {
+      const report = await applyProfile(d.admins);
+      const s = await d.rpc('webinar_get_settings');
+      if (!s.post_photo && d.admins[0]) await showPost(d.admins[0], (await d.rpc('webinar_person', { p_id: d.admins[0] }))?.telegram_username ?? null);
+      return report;
+    },
   };
 }

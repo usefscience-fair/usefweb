@@ -70,7 +70,16 @@ async function sendPicture(which: 'cover' | 'post', chatId: number, caption: str
   form.append('reply_markup', JSON.stringify(reply_markup));
   if (picture.id) form.append('photo', picture.id); else form.append('photo', jpg(picture.file), 'marathon.jpg');
   const sent = await upload('sendPhoto', form);
-  picture.id = sent.photo?.at(-1)?.file_id ?? '';
+  return picture.id = sent.photo?.at(-1)?.file_id ?? '';
+}
+// The button «Do‘stlarga yuborish» works through inline mode: switch it on and ask Telegram for its queries.
+async function enableSharing() {
+  await tg('setMySettings', { supports_inline_queries: true });
+  const now = await tg('getWebhookInfo', {});
+  await tg('setWebhook', {
+    url: now.url, secret_token: SECRET, max_connections: now.max_connections,
+    allowed_updates: ['message', 'callback_query', 'chat_join_request', 'inline_query'],
+  });
 }
 async function setAvatar() {
   const form = new FormData();
@@ -97,7 +106,7 @@ function sameSecret(got: string, want: string): boolean {
 }
 
 const bot = createBot({
-  tg, tgOnce, rpc, sendFile, sendPicture, setAvatar,
+  tg, tgOnce, rpc, sendFile, sendPicture, setAvatar, enableSharing,
   username: BOT,
   need: Number(env('WEBINAR_INVITES') || 4),
   groupId: Number(env('WEBINAR_GROUP_ID')),
