@@ -1,0 +1,59 @@
+<!doctype html>
+<!-- Opened inside Telegram by the marathon bot's button «Do‘stlarga yuborish»: shows Telegram's own
+     window for choosing chats, with the person's post ready. Server side: supabase/functions/webinar-bot. -->
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Do‘stlarga yuborish</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  html, body { height: 100%; margin: 0; }
+  body { display: grid; place-items: center; background: var(--tg-theme-bg-color, #101113); color: var(--tg-theme-text-color, #f4f2ec);
+    font: 17px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-align: center; }
+  main { width: min(20rem, calc(100% - 3rem)); }
+  p { margin: 0 0 1.5rem; }
+  button, a.button { display: block; box-sizing: border-box; width: 100%; padding: .9rem 1rem; border: 0; border-radius: 12px; font: inherit; font-weight: 600;
+    text-decoration: none; background: #fd5c0e; color: #101113; cursor: pointer; }
+  button.quiet { margin-top: .5rem; background: none; color: inherit; font-weight: 400; }
+  button:focus-visible, a.button:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <p id="text" role="status">Ochilmoqda…</p>
+  <button id="again" hidden>Do‘stlarga yuborish</button>
+  <a id="bot" class="button" href="https://t.me/biggest_marafon_bot" hidden>Botni ochish</a>
+  <button id="close" class="quiet" hidden>Yopish</button>
+</main>
+<script>
+  const API = 'https://ibyfxlsrqbmrkyrywxab.supabase.co/functions/v1/webinar-bot?share';
+  const app = window.Telegram?.WebApp;
+  const $ = (id) => document.getElementById(id);
+  function show(text, { again = false, bot = false, close = false } = {}) {
+    $('text').textContent = text;
+    $('again').hidden = !again; $('bot').hidden = !bot; $('close').hidden = !close;
+  }
+  async function share() {
+    show('Ochilmoqda…');
+    try {
+      // app versions from before November 2024 cannot show the window: choose a chat, then tap the picture
+      if (!app.isVersionAtLeast('8.0')) return app.switchInlineQuery('', ['users', 'groups', 'channels']);
+      // plain text on purpose: the browser then sends it at once, without a preliminary request
+      const res = await fetch(API, { method: 'POST', body: app.initData, signal: AbortSignal.timeout(15000) });
+      if (!res.ok) throw new Error(res.status);
+      const { id } = await res.json();
+      if (!id) return show('Avval kanallarga obuna bo‘ling va botda «Tekshirish» tugmasini bosing.', { close: true });
+      app.shareMessage(id, (sent) => show(sent ? '✅ Post yuborildi!' : 'Post hali yuborilmadi.', { again: true, close: true }));
+    } catch {
+      show('Ochib bo‘lmadi. Internetni tekshirib, qayta urinib ko‘ring.', { again: true, close: true });
+    }
+  }
+  $('again').onclick = share;
+  $('close').onclick = () => app.close();
+  if (app?.initData) { app.ready(); share(); } else show('Bu sahifa Telegram ichida ochiladi.', { bot: true });
+</script>
+</body>
+</html>

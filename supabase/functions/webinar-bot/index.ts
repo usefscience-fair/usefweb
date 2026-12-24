@@ -26,6 +26,7 @@ const TOKEN = env('WEBINAR_BOT_TOKEN');
 const SECRET = env('WEBINAR_BOT_SECRET');
 const OLD_TOKEN = env('TELEGRAM_BOT_TOKEN');
 const OLD_SECRET = env('WEBINAR_WEBHOOK_SECRET');
+const SITE = 'https://usefscience.org';
 const ids = (s: string) => s.split(',').map((x) => Number(x.trim())).filter((n) => Number.isSafeInteger(n) && n !== 0);
 
 // One call to Telegram. If it asks to wait (429) or is down for a moment, wait and repeat.
@@ -97,6 +98,33 @@ async function rpc(name: string, args: Record<string, unknown> = {}) {
   return data;
 }
 
+// Who opened the page: Telegram signs the data with the bot's token. Null if it is not from Telegram or older than a day.
+async function whoOpened(initData: string): Promise<number | null> {
+  const data = new URLSearchParams(initData);
+  const hash = data.get('hash') ?? '';
+  if (!/^[0-9a-f]{64}$/.test(hash) || !(Number(data.get('auth_date')) > Date.now() / 1000 - 86400)) return null;
+  data.delete('hash');
+  const bytes = (s: string) => new TextEncoder().encode(s);
+  const key = (raw: BufferSource, use: KeyUsage) => crypto.subtle.importKey('raw', raw, { name: 'HMAC', hash: 'SHA-256' }, false, [use]);
+  const secret = await crypto.subtle.sign('HMAC', await key(bytes('WebAppData'), 'sign'), bytes(TOKEN));
+  const lines = [...data].map(([k, v]) => `${k}=${v}`).sort().join('\n');
+  const signature = Uint8Array.from(hash.match(/../g)!, (h) => parseInt(h, 16));
+  if (!await crypto.subtle.verify('HMAC', await key(secret, 'verify'), signature, bytes(lines))) return null;
+  return JSON.parse(data.get('user') ?? '{}').id ?? null;
+}
+// The page usefscience.org/ulashish/ asks for the person's post.
+async function sharePage(req: Request) {
+  const headers = { 'Access-Control-Allow-Origin': SITE };
+  try {
+    const user = await whoOpened(await req.text());
+    if (!user) return new Response('forbidden', { status: 403, headers });
+    return Response.json({ id: await bot.share(user) }, { headers });
+  } catch (e) {
+    console.error('share failed', e);
+    return new Response('busy', { status: 503, headers });
+  }
+}
+
 // Constant-time comparison, so the secret cannot be guessed from response times.
 function sameSecret(got: string, want: string): boolean {
   if (!want || got.length !== want.length) return false;
@@ -106,7 +134,7 @@ function sameSecret(got: string, want: string): boolean {
 }
 
 const bot = createBot({
-  tg, tgOnce, rpc, sendFile, sendPicture, setAvatar, enableSharing,
+  tg, tgOnce, rpc, sendFile, sendPicture, setAvatar, enableSharing, shareUrl: `${SITE}/ulashish/`,
   username: BOT,
   need: Number(env('WEBINAR_INVITES') || 4),
   groupId: Number(env('WEBINAR_GROUP_ID')),
@@ -139,6 +167,7 @@ declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void };
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return new Response('ok');
+  if (new URL(req.url).searchParams.has('share')) return sharePage(req);
   const tickToken = req.headers.get('x-webinar-tick');
   if (tickToken) {
     const s = await rpc('webinar_get_settings');

@@ -34,6 +34,7 @@ export interface Deps {
   sendPicture(which: 'cover' | 'post', chatId: number, caption: string, reply_markup: unknown): Promise<string>; // built-in ones; gives the file_id
   setAvatar(): Promise<void>;
   enableSharing(): Promise<void>; // inline mode and its updates
+  shareUrl: string; // the page behind «Do‘stlarga yuborish» (public/ulashish)
   username: string; // of the bot, without @
   groupId: number;
   channels: string[]; // '@name'
@@ -58,7 +59,7 @@ const T = {
   countPlain: (n: number, need: number) => `Taklif qilindi: ${n} / ${need}. Havola olishga yana ${need - n} kishi qoldi.`,
   invite: (count: string, need: number) =>
     `✅ <b>Obuna tasdiqlandi!</b>\n\nEndi ${need} nafar do‘stingizni taklif qiling.\n\n` +
-    '«Do‘stlarga yuborish» tugmasini bosing, do‘stingizni tanlang va chiqqan rasm ustiga bosing. ' +
+    '«Do‘stlarga yuborish» tugmasini bosing va do‘stlaringizni tanlang. ' +
     'Yoki quyidagi postni o‘zingiz ulashing.\n\n' +
     `${count}\n\nDo‘stingiz sizning havolangiz orqali kirib, barcha kanallarga obuna bo‘lsa, hisobga olinadi.`,
   friendCame: (count: string) => `Do‘stingiz qo‘shildi! 🎉\n\n${count}`,
@@ -141,10 +142,10 @@ export function createBot(d: Deps) {
     ...d.channels.map((c) => [{ text: c, url: `https://t.me/${c.slice(1)}` }]),
     [{ text: T.checkButton, callback_data: 'check', style: 'success' }],
   ];
-  // A t.me/share link carries only text. Inline mode sends the whole post, picture and button included: onInlineQuery.
-  const SHARE_TO = { query: '', allow_user_chats: true, allow_group_chats: true, allow_channel_chats: true };
+  // A t.me/share link carries only text. The page opens Telegram's own window for choosing chats with
+  // the whole post, picture and button included: see share().
   const inviteRows = () => [
-    [{ text: T.shareButton, switch_inline_query_chosen_chat: SHARE_TO, style: 'primary' }],
+    [{ text: T.shareButton, web_app: { url: d.shareUrl }, style: 'primary' }],
     [{ text: T.leftButton, callback_data: 'left' }],
   ];
   const keyboard = (inline_keyboard: unknown[][]) => ({ inline_keyboard });
@@ -207,16 +208,28 @@ export function createBot(d: Deps) {
     const { s, builtIn } = await sendPost(await d.rpc('webinar_start', { p_id: id, p_username: username, p_code: null }), id);
     if (builtIn) await d.rpc('webinar_set_post', { p_text: s?.post_text ?? null, p_photo: builtIn });
   }
-  // «Do‘stlarga yuborish»: the person has chosen a chat, offer them their own post there.
+  async function postResult(p: Person) {
+    const { s, text, markup } = await postFor(p);
+    return s?.post_photo
+      ? { type: 'photo', id: 'post', photo_file_id: s.post_photo, title: T.shareTitle, caption: text, parse_mode: 'HTML', reply_markup: markup }
+      : { type: 'article', id: 'post', title: T.shareTitle, input_message_content: { message_text: text, parse_mode: 'HTML' }, reply_markup: markup };
+  }
+  // «Do‘stlarga yuborish»: a post ready to send, for the window that the page opens. Null: not subscribed yet.
+  async function share(userId: number): Promise<string | null> {
+    const p: Person | null = await d.rpc('webinar_person', { p_id: userId });
+    if (!p || p.step === 'subscribe') return null;
+    const ready = await d.tg('savePreparedInlineMessage', {
+      user_id: userId, result: await postResult(p), allow_user_chats: true, allow_group_chats: true, allow_channel_chats: true,
+    });
+    return ready.id;
+  }
+  // The same in old versions of Telegram, or when somebody types the bot's name in a chat.
   async function onInlineQuery(q: any) {
     const p: Person | null = await d.rpc('webinar_person', { p_id: q.from.id });
     const answer = (results: unknown[], extra = {}) =>
       d.tg('answerInlineQuery', { inline_query_id: q.id, results, is_personal: true, cache_time: 5, ...extra });
     if (!p || p.step === 'subscribe') return answer([], { button: { text: T.shareStart, start_parameter: 'post' } });
-    const { s, text, markup } = await postFor(p);
-    return answer([s?.post_photo
-      ? { type: 'photo', id: 'post', photo_file_id: s.post_photo, title: T.shareTitle, caption: text, parse_mode: 'HTML', reply_markup: markup }
-      : { type: 'article', id: 'post', title: T.shareTitle, input_message_content: { message_text: text, parse_mode: 'HTML' }, reply_markup: markup }]);
+    return answer([await postResult(p)]);
   }
   async function sendInvite(p: Person, chatId: number) {
     await send(chatId, T.invite(counter(p), d.need), keyboard(inviteRows()));
@@ -487,13 +500,14 @@ export function createBot(d: Deps) {
     }
   }
   return {
-    handle, tick,
+    handle, tick, share,
     // for the service request of index.ts: `look` changes nothing
     look: async () => {
       const [me, hook, s] = await Promise.all([d.tg('getMe', {}), d.tg('getWebhookInfo', {}), d.rpc('webinar_get_settings')]);
       return [await profileNow(), await checkRights(), `inline: ${!!me.supports_inline_queries}`,
         `updates: ${hook.allowed_updates ?? 'default'}`, `waiting: ${hook.pending_update_count}`,
-        `last error: ${hook.last_error_message ?? '—'}`, `post photo: ${!!s.post_photo}`].join('\n');
+        `last error: ${hook.last_error_message ?? '—'}`, `post photo: ${!!s.post_photo}`,
+        `share: ${await share(d.admins[0]).then((id) => id ? 'ok' : 'organiser not subscribed', (e) => String(e?.message ?? e))}`].join('\n');
     },
     dress: async () => {
       const report = await applyProfile(d.admins);
