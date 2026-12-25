@@ -25,7 +25,7 @@
   <nav class="ahdr__nav" aria-label="Menyu"><a href="#english">English</a><a href="/">Bosh sahifa</a></nav>
 </header>
 <main class="amain doc">
-  <p class="kicker"><i class="dot"></i>22-dekabr, 2026-yil</p>
+  <p class="kicker"><i class="dot"></i>25-dekabr, 2026-yil</p>
   <h1 class="page-title">Maxfiylik siyosati</h1>
   <p class="page-lead">USEF (Uzbekistan Science and Engineering Fair) saytida qanday ma’lumotlar yig‘ilishi, ular nima uchun kerakligi va ularni kim ko‘rishi haqida.</p>
 
@@ -54,7 +54,11 @@
 
   <h2>Qayerda saqlanadi</h2>
   <p>Ma’lumotlar bazasi Supabase xizmatida (Irlandiya), PDF fayllar Amazon S3 xizmatida (Avstraliya) saqlanadi. Sayt Vercel xizmatida ishlaydi, shriftlar Google Fonts’dan yuklanadi, kirish va bot uchun Google va Telegram ishlatiladi. Ro‘yxatdan o‘tish orqali siz ma’lumotlaringiz shu xizmatlarda, O‘zbekistondan tashqarida saqlanishiga rozilik bildirasiz.</p>
-  <p>Brauzeringizda faqat kirish holati saqlanadi. Reklama va kuzatuv vositalari yo‘q.</p>
+  <p>Kirganingizdan so‘ng brauzeringizda kirish holati saqlanadi. Saytda reklama yo‘q.</p>
+
+  <h2>Tashriflar statistikasi</h2>
+  <p>Bosh sahifa va shu sahifada Google Analytics ishlaydi. U saytga necha kishi kirgani, qaysi sahifalar ochilgani, tashrif qayerdan kelgani, taxminiy joylashuv (shahar), qurilma va brauzer turi hamda qaysi havola va tugmalar bosilgani haqida ma’lumot yig‘adi. Bu saytni yaxshilash uchun kerak. Buning uchun brauzeringizda 2 yilgacha cookie fayllar saqlanadi, ma’lumotlar Google serverlarida qayta ishlanadi.</p>
+  <p>Kirish sahifasi, shaxsiy kabinet, jamoalar va taklif sahifalarida Google Analytics yo‘q. Ismingiz, telefon raqamingiz, elektron pochtangiz va loyihangizni unga yubormaymiz. Reklama uchun ma’lumot yig‘ish o‘chirilgan. Statistikada qatnashishni istamasangiz, brauzeringizda cookie fayllarni bloklang yoki <a href="https://tools.google.com/dlpage/gaoptout">Google’ning maxsus kengaytmasini</a> o‘rnating.</p>
 
   <h2>Qancha saqlanadi va qanday o‘chiriladi</h2>
   <p>Ma’lumotlar tanlovni o‘tkazish va natijalarini rasmiylashtirish uchun kerak bo‘lgan muddat saqlanadi. Ma’lumotlaringizni ko‘rish, tuzatish yoki o‘chirishni so‘rab <a href="mailto:info@usefscience.org">info@usefscience.org</a> manziliga yozing. Tanlov tugaguncha o‘chirilsa, ishtirokingiz ham bekor bo‘ladi. Google ruxsatini <a href="https://myaccount.google.com/connections">Google akkauntingizda</a> bekor qilishingiz mumkin.</p>
@@ -78,9 +82,14 @@
     <h2>Storage and deletion</h2>
     <p>The database is hosted by Supabase (Ireland), PDF files by Amazon S3 (Australia) and the website by Vercel; fonts load from Google Fonts. We keep the data for as long as it is needed to run the fair and record its results. To see, correct or delete your data, write to <a href="mailto:info@usefscience.org">info@usefscience.org</a>. You can revoke Google access in your <a href="https://myaccount.google.com/connections">Google Account</a>.</p>
 
+    <h2>Visit statistics</h2>
+    <p>The home page and this page use Google Analytics. It collects how many people visit, which pages they open, where they came from, approximate location (city), device and browser type, and which links and buttons they press. We use this to improve the site. It stores cookies in your browser for up to 2 years, and the data is processed on Google’s servers.</p>
+    <p>There is no Google Analytics on the sign-in page, in the personal account or on the team and invitation pages. We do not send it your name, phone number, e-mail address, project or any data received through Google sign-in. Data collection for advertising is switched off. To opt out, block cookies in your browser or install <a href="https://tools.google.com/dlpage/gaoptout">Google’s opt-out add-on</a>.</p>
+
     <h2>Minors</h2>
     <p>Participants under 18 should tell a parent or guardian and get their consent before registering. A parent or guardian may ask us to delete their child’s data.</p>
   </section>
 </main>
+<script type="module" src="/src/app/analytics.js"></script>
 </body>
 </html>
