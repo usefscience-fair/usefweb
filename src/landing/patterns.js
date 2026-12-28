@@ -425,11 +425,20 @@ const Runner = (() => {
   let last = 0;
   const io = new IntersectionObserver(es => es.forEach(e => {
     const it = items.find(i => i.canvas === e.target);
-    if (it) it.visible = e.isIntersecting;
+    if (!it) return;
+    it.visible = e.isIntersecting;
+    if (reduced && it.visible && !it.done) { it.done = true; settle(it.pat); }
   }), { rootMargin: '120px' });
 
-  // grow the pattern, then freeze it; stop before a growing pattern (roots) fades out and restarts
-  const settle = pat => { for (let i = 0; i < 260; i++) { pat.step(1 / 30); if (pat.fading > 0) break; } };
+  // Grow the pattern, then freeze it; stop before a growing pattern (roots) fades out and restarts.
+  // Only roots and flow build their picture up from many frames. The others start from an empty canvas every time,
+  // so only the last frame is drawn: drawing all 260 at once froze the page for seconds while it was opening.
+  const nowhere = new Proxy(() => {}, { get: () => nowhere, apply: () => nowhere, set: () => true });
+  const settle = pat => {
+    if (pat instanceof Contours || pat instanceof Waves || pat instanceof Halftone) { pat.step(260 / 30); return; }
+    const { ctx } = pat, builds = pat instanceof Roots || pat instanceof Flow;
+    for (let i = 0; i < 260; i++) { pat.ctx = builds || i === 259 ? ctx : nowhere; pat.step(1 / 30); if (pat.fading > 0) break; }
+  };
   function add(canvas, type, opts, host) {
     const pat = new Patterns[type](canvas, opts);
     const it = { canvas, pat, visible: false };
@@ -445,7 +454,6 @@ const Runner = (() => {
       pat.pointer(e.clientX - r.left, e.clientY - r.top, true);
     });
     h.addEventListener('pointerleave', () => pat.pointer(pat.ptr.tx, pat.ptr.ty, false));
-    if (reduced) for (let i = 0; i < 260; i++) pat.step(1 / 30);
     return pat;
   }
   function loop(ts) {
@@ -460,8 +468,7 @@ const Runner = (() => {
     clearTimeout(rt);
     rt = setTimeout(() => items.forEach(it => {
       it.pat.resize();
-      if (it.pat.static) { settle(it.pat); return; }
-      if (reduced) for (let i = 0; i < 260; i++) it.pat.step(1 / 30);
+      if (it.pat.static || (reduced && it.done)) settle(it.pat);
     }), 150);
   });
   return { add };

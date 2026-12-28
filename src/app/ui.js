@@ -1,3 +1,4 @@
+import './cursors.js';
 import { supabase, configured } from './supabase.js';
 import { errorText } from './errors.js';
 import { TRACKS, REGIONS } from './constants.js';

@@ -126,11 +126,15 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .reticle i:nth-child(3) { left: -36px; top: 22px; border-right: 0; border-top: 0; }
 .reticle i:nth-child(4) { left: 22px; top: 22px; border-left: 0; border-top: 0; }
 .reticle span { position: absolute; left: 46px; top: 26px; font-size: 10px; letter-spacing: .1em; white-space: pre; color: var(--accent); }
-@media (max-width: 760px) {
+/* tablets: the text column takes 640px and used to squeeze the logo to nothing */
+@media (max-width: 1180px) { .hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   .hero { grid-template-columns: 1fr; gap: 34px; padding-top: calc(var(--hdr) + 36px); }
   .wordmark__logo { width: 72vw; }
   .hero__photo { top: auto; height: 52%; }
   .hero__photo::after { background: linear-gradient(180deg, #0a0a0b 0%, rgba(10,10,11,.4) 30%, rgba(10,10,11,0) 60%, rgba(10,10,11,.35) 100%); }
+}
+@media (max-width: 760px) {
   .pill { min-width: 0; width: 100%; padding: 22px 30px; }
   .pill--xl { font-size: 20px; }
 }
@@ -354,6 +358,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .cta .wrap { display: grid; justify-items: start; gap: 34px; }
 .cta__title { font: 400 clamp(40px, 7vw, 120px)/.98 var(--f-display); letter-spacing: -.03em; }
 .cta__clock { font-size: clamp(18px, 2vw, 26px); }
+@media (max-width: 700px) { .cta .wrap { grid-template-columns: minmax(0, 1fr); } .cta__title { font-size: clamp(28px, 9.4vw, 40px); } }
 
 /* ============ FOOTER ============ */
 .ftr { background: var(--ink); color: #fff; padding: 80px 0 50px; }
