@@ -9,7 +9,7 @@
       "has": [
         {
           "type": "host",
-          "value": "dev.usefscience.org"
+          "value": "marathon.usefscience.org"
         }
       ],
       "destination": "/marafon/",
