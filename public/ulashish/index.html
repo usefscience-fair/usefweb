@@ -46,7 +46,7 @@
       if (!res.ok) throw new Error(res.status);
       const { id } = await res.json();
       if (!id) return show('Avval kanallarga obuna bo‘ling va botda «Tekshirish» tugmasini bosing.', { close: true });
-      app.shareMessage(id, (sent) => show(sent ? '✅ Post yuborildi!' : 'Post hali yuborilmadi.', { again: true, close: true }));
+      app.shareMessage(id, (sent) => sent ? app.close() : show('Post hali yuborilmadi.', { again: true, close: true }));
     } catch {
       show('Ochib bo‘lmadi. Internetni tekshirib, qayta urinib ko‘ring.', { again: true, close: true });
     }
