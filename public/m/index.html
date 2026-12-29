@@ -1,0 +1,40 @@
+<!doctype html>
+<!-- The address in invitations to the marathon, usefscience.org/m/?k=<code>. Telegram shows its picture under the
+     message; whoever opens it goes on to the bot by the personal link. Made by supabase/functions/webinar-bot. -->
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Biggest Admission Marathon</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="USEF">
+<meta property="og:title" content="Biggest Admission Marathon">
+<meta property="og:description" content="Universitetga topshirish bo‘yicha yopiq marafon">
+<meta property="og:image" content="https://usefscience.org/m/post.jpg">
+<meta property="og:image:width" content="1080">
+<meta property="og:image:height" content="1080">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  html, body { height: 100%; margin: 0; }
+  body { display: grid; place-items: center; background: #101113; color: #f4f2ec; text-align: center;
+    font: 17px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { width: min(20rem, calc(100% - 3rem)); }
+  h1 { margin: 0 0 1.5rem; font-size: 1.5rem; line-height: 1.2; }
+  a { display: block; padding: .9rem 1rem; border-radius: 12px; font-weight: 600; text-decoration: none; background: #fd5c0e; color: #101113; }
+  a:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Biggest Admission Marathon</h1>
+  <a id="bot" href="https://t.me/biggest_marafon_bot">Marafonga qo‘shilish</a>
+</main>
+<script>
+  const code = new URLSearchParams(location.search).get('k') ?? '';
+  const bot = document.getElementById('bot');
+  if (/^[A-Za-z0-9]{1,64}$/.test(code)) bot.href += '?start=' + code;
+  location.replace(bot.href);
+</script>
+</body>
+</html>
