@@ -2,5 +2,18 @@
   "framework": "vite",
   "buildCommand": "vite build",
   "outputDirectory": "dist",
-  "trailingSlash": true
+  "trailingSlash": true,
+  "redirects": [
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "dev.usefscience.org"
+        }
+      ],
+      "destination": "/marafon/",
+      "permanent": false
+    }
+  ]
 }
