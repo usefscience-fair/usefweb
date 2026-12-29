@@ -42,3 +42,15 @@ second: 10,000 people take about 11 minutes. Order of release: migrations first,
    npx supabase functions deploy webinar-bot --no-verify-jwt
    ```
 4. Revoke the group's other invite links, otherwise people can still come in around the bot.
+
+## Dashboard of the marathon (`/marafon/`)
+
+Page `marafon/index.html` + `src/pages/marafon.js`; numbers come from `marathon_stats()` and `marathon_people()`
+(migration `20261229180000_marathon_dashboard.sql`).
+
+- **Access:** a login and a random password, separate from the accounts of the site. Make one, or replace a forgotten one:
+  `node scripts/marathon-password.mjs`. For one person: `node scripts/marathon-password.mjs aziza`; to close it: add `--off`.
+  The password is shown once, only its hash is stored. A new password signs out everybody who used the old one.
+- "Registered" is everybody who pressed Start. A friend counts when they came by the link and joined all the channels.
+- Telegram does not tell a bot who forwarded a post, so the page shows how many people had their link opened by somebody.
+- "In the closed channel" counts people the bot let in; those who left later are still counted.

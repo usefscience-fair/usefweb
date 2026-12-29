@@ -28,6 +28,7 @@ export default defineConfig({
         jamoalar: page('jamoalar/index.html'),
         taklif: page('taklif/index.html'),
         admin: page('admin/index.html'),
+        marafon: page('marafon/index.html'),
         maxfiylik: page('maxfiylik/index.html'),
       },
     },
