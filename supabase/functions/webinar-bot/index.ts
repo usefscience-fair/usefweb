@@ -46,10 +46,19 @@ async function call(method: string, init: () => RequestInit, attempts = 3, token
     await new Promise((r) => setTimeout(r, wait * 1000 + Math.random() * 500));
   }
 }
-const tg = (method: string, body: Record<string, unknown>) =>
-  call(method, () => ({ headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }));
-const tgOnce = (method: string, body: Record<string, unknown>) =>
-  call(method, () => ({ headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }), 1);
+// Logos in the buttons work only while the owner of the bot has Telegram Premium. If Telegram refuses them, the same
+// message goes without them: a decoration must not stop the first step.
+const ICON = /,?"icon_custom_emoji_id":"\d+"/g;
+async function plainIfRefused<R>(markup: string, go: (markup: string) => Promise<R>): Promise<R> {
+  try { return await go(markup); } catch (e) {
+    if (!(e instanceof TgError) || e.code !== 400 || /not modified|not found|deactivated/i.test(e.message) || markup.search(ICON) < 0) throw e;
+    console.error('sent without logos', e.message);
+    return go(markup.replace(ICON, ''));
+  }
+}
+const send = (attempts?: number) => (method: string, body: Record<string, unknown>) =>
+  plainIfRefused(JSON.stringify(body), (b) => call(method, () => ({ headers: { 'Content-Type': 'application/json' }, body: b }), attempts));
+const tg = send(), tgOnce = send(1);
 async function sendFile(chatId: number, filename: string, content: string, caption?: string) {
   const form = new FormData();
   form.append('chat_id', String(chatId));
@@ -64,22 +73,24 @@ const upload = (method: string, form: FormData) => call(method, () => ({ body: f
 const pictures = { cover: { file: COVER_JPG, id: '' }, post: { file: POST_JPG, id: '' } };
 async function sendPicture(which: 'cover' | 'post', chatId: number, caption: string, reply_markup: unknown) {
   const picture = pictures[which];
-  const form = new FormData();
-  form.append('chat_id', String(chatId));
-  form.append('caption', caption);
-  form.append('parse_mode', 'HTML');
-  form.append('reply_markup', JSON.stringify(reply_markup));
-  if (picture.id) form.append('photo', picture.id); else form.append('photo', jpg(picture.file), 'marathon.jpg');
-  const sent = await upload('sendPhoto', form);
+  const sent = await plainIfRefused(JSON.stringify(reply_markup), (markup) => {
+    const form = new FormData();
+    form.append('chat_id', String(chatId));
+    form.append('caption', caption);
+    form.append('parse_mode', 'HTML');
+    form.append('reply_markup', markup);
+    if (picture.id) form.append('photo', picture.id); else form.append('photo', jpg(picture.file), 'marathon.jpg');
+    return upload('sendPhoto', form);
+  });
   return picture.id = sent.photo?.at(-1)?.file_id ?? '';
 }
-// The button «Do‘stlarga yuborish» works through inline mode: switch it on and ask Telegram for its queries.
+// Sending the post by the bot's name typed in a chat works through inline mode: switch it on and ask Telegram for its queries.
 async function enableSharing() {
   await tg('setMySettings', { supports_inline_queries: true });
   const now = await tg('getWebhookInfo', {});
   await tg('setWebhook', {
     url: now.url, secret_token: SECRET, max_connections: now.max_connections,
-    allowed_updates: ['message', 'callback_query', 'chat_join_request', 'inline_query'],
+    allowed_updates: ['message', 'callback_query', 'chat_join_request', 'inline_query', 'chat_member'],
   });
 }
 async function setAvatar() {
@@ -133,12 +144,20 @@ function sameSecret(got: string, want: string): boolean {
   return diff === 0;
 }
 
+// WEBINAR_CHANNELS: "@name=5368…,@name", the number is the custom emoji with the channel's logo
+const CHANNELS = env('WEBINAR_CHANNELS').split(',').filter((s) => s.trim()).map((s) => {
+  const [name, icon = ''] = s.split('=');
+  return [normalizeChannel(name), icon.trim()];
+});
+
 const bot = createBot({
-  tg, tgOnce, rpc, sendFile, sendPicture, setAvatar, enableSharing, shareUrl: `${SITE}/ulashish/`,
+  tg, tgOnce, rpc, sendFile, sendPicture, setAvatar, enableSharing,
+  later: (work) => EdgeRuntime.waitUntil(work),
   username: BOT,
   need: Number(env('WEBINAR_INVITES') || 4),
   groupId: Number(env('WEBINAR_GROUP_ID')),
-  channels: env('WEBINAR_CHANNELS').split(',').filter((s) => s.trim()).map(normalizeChannel),
+  channels: CHANNELS.map(([name]) => name),
+  icons: Object.fromEntries(CHANNELS.filter(([, icon]) => icon)),
   admins: ids(env('WEBINAR_ADMINS')),
 });
 
@@ -173,8 +192,13 @@ Deno.serve(async (req) => {
     const s = await rpc('webinar_get_settings');
     if (!sameSecret(tickToken, s?.tick_token ?? '')) return new Response('forbidden', { status: 403 });
     // {"do":"look"} shows the bot's profile and rights, {"do":"dress"} applies the profile: /tekshir and /bezak without a chat
-    const what = (await req.json().catch(() => ({})))?.do;
-    if (what === 'look' || what === 'dress') return new Response(await bot[what as 'look' | 'dress']());
+    const { do: what, also } = (await req.json().catch(() => null)) ?? {};
+    // {"do":"look","also":"@name"} checks a channel before it goes into WEBINAR_CHANNELS
+    if (what === 'look') return new Response(await bot.look(also));
+    if (what === 'dress') return new Response(await bot.dress());
+    if (what === 'words') return new Response(await bot.words()); // only the description and the list of commands
+    if (what === 'updates') { await enableSharing(); return new Response('ok'); } // which updates Telegram sends here
+    if (what === 'photo') return new Response(await bot.photo()); // design/bot/post.jpg into the organiser's post
     // answer at once, the sending goes on in the background
     EdgeRuntime.waitUntil(bot.tick().catch((e) => console.error('tick failed', e)));
     return new Response('ok', { status: 202 });
