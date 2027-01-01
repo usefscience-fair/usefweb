@@ -26,16 +26,21 @@ Organisers (`WEBINAR_ADMINS`) write to the bot in private:
   old versions of Telegram may ask to update instead of showing it;
 - `/eslatma_on`, `/eslatma_off`: reminders every 24 hours (10:00–21:00 Tashkent) to those not finished.
   **Switch them off when the webinar is over;**
+- `/havola` and names, one per line: a link of its own for each speaker or partner (`t.me/<bot>?start=<code>`, table
+  `webinar_sources`); `/havola` alone lists them. The dashboard shows whom each link brought directly;
 - `/tekshir`: is the bot still an admin of every channel and of the group;
 - `/export`: CSV of everybody; `/bezak`: applies the bot's description, commands and photo (the name: @BotFather).
   Without a chat: POST with `x-webinar-tick` and `{"do":"dress"}`, or `{"do":"look"}` to only read the profile and rights,
   or `{"do":"words"}` to set only the description and the list of commands.
 
 Participants read English, like the post; organisers read Uzbek. A person sees two short messages: the channels with «Check my subscriptions»,
-then the post with the counter under it. Each channel has its own button with its logo: `WEBINAR_CHANNELS` is `@name=<custom emoji id>,…`. The logos are the emoji set
+then the post with the counter under it. Under the channels `WEBINAR_FOLDER` (`t.me/addlist/…`) gives «Follow all in one click»: when a channel
+in `WEBINAR_CHANNELS` changes, change it in the folder too. Each channel has its own button with its logo: `WEBINAR_CHANNELS` is `@name=<custom emoji id>,…`. The logos are the emoji set
 `marathon_logos_by_<bot>` (pictures in `design/bot/logos`); Telegram shows them only while the owner of the bot has Premium, without it the buttons
 come plain. The link is given, and the join request approved, only while the person and at least `WEBINAR_INVITES` friends still follow every channel (`recheck` in `bot.ts`).
-Friends who left stop counting and see step 1 again. Whoever is already in the marathon channel is not removed. Whoever leaves a
+The message with the link cannot be forwarded, and nobody but its owner is let in by it.
+Friends who left stop counting and see step 1 again. The counter says how many friends opened the bot but do not follow every channel
+(a number, no names). The daily reminder of step 1 lists only the channels that are left. Whoever is already in the marathon channel is not removed. Whoever leaves a
 channel gets one message asking to follow it again, at most once an hour (`chat_member` updates; `{"do":"updates"}` asks Telegram for them). The post is what
 the person forwards: only a forwarded post keeps the picture, formatting, premium emoji and its button. It comes right after
 the check, later by «Get my invitation post»; without the words under it people took it for one more invitation. The menu has the same at any moment: `/invitation` (the post), `/channels`.

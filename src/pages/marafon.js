@@ -119,7 +119,7 @@ async function load() {
     !d.started && h('div', { class: 'notice' }, 'Hali hech kim yo‘q. Birinchi odam botda «Start»ni bosgach, raqamlar shu yerda paydo bo‘ladi.'),
     head(d), funnel(d),
     h('div', { class: 'mr__two' }, friends(d), h('div', { class: 'mr__stack' }, source(d), bot(d))),
-    growth(d), d.top.length > 0 && top(d)].filter(Boolean));
+    d.sources?.length > 0 && sources(d), growth(d), d.top.length > 0 && top(d)].filter(Boolean));
 }
 
 /** After the password was changed the form is already on the screen: nothing more to say. */
@@ -165,11 +165,19 @@ function friends(d) {
 }
 
 function source(d) {
-  const own = d.started - d.by_link;
+  const by = d.by_source ?? 0, own = d.started - d.by_link - by;
   const part = (n, cls, label) => { const el = n > 0 && h('i', { class: cls, style: { flexGrow: n } }); if (el) tip(el, () => [[pct(n, d.started), label], [num(n), 'kishi']]); return el; };
   const key = (cls, label, n) => h('li', null, h('i', { class: cls }), h('span', null, label), h('b', null, num(n)), h('em', null, pct(n, d.started)));
-  return card('Qayerdan keldi', null, h('div', { class: 'split-bar', 'aria-hidden': 'true' }, part(d.by_link, 'c-key', 'do‘stining havolasidan'), part(own, 'c-rest', 'o‘zi topib keldi')),
-    h('ul', { class: 'keys' }, key('c-key', 'Do‘stining havolasidan', d.by_link), key('c-rest', 'O‘zi topib keldi', own)));
+  return card('Qayerdan keldi', null, h('div', { class: 'split-bar', 'aria-hidden': 'true' }, part(d.by_link, 'c-key', 'do‘stining havolasidan'), part(by, 'c-src', 'spiker yoki hamkor havolasidan'), part(own, 'c-rest', 'o‘zi topib keldi')),
+    h('ul', { class: 'keys' }, key('c-key', 'Do‘stining havolasidan', d.by_link), by > 0 && key('c-src', 'Spiker yoki hamkor havolasidan', by), key('c-rest', 'O‘zi topib keldi', own)));
+}
+
+/** Links made with /havola in the bot. */
+function sources(d) {
+  return card('Spiker va hamkorlar havolalari', 'Har kimning havolasidan to‘g‘ridan-to‘g‘ri kelganlar.',
+    h('div', { class: 'scroll' }, h('table', { class: 'plain plain--names' },
+      h('thead', null, h('tr', null, ['Kim', 'Kirdi', 'Obuna', `${NEED} do‘st`, 'Kanalda'].map(t => h('th', { scope: 'col' }, t)))),
+      h('tbody', null, d.sources.map(s => h('tr', null, h('th', { scope: 'row' }, s.name), Object.keys(EVENTS).map(k => h('td', null, num(s[k])))))))));
 }
 
 function bot(d) {

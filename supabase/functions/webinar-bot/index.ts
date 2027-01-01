@@ -9,6 +9,7 @@
 //   TELEGRAM_BOT_TOKEN, WEBINAR_WEBHOOK_SECRET   @usef_app, which did this job before: it only shows the way here
 //   WEBINAR_GROUP_ID         numeric id of the private webinar group, e.g. -1001234567890
 //   WEBINAR_CHANNELS         required channels, comma-separated, e.g. @sparkscience
+//   WEBINAR_FOLDER           t.me/addlist/… with the same channels, for «Follow all in one click»; without it there is no such button
 //   WEBINAR_INVITES          how many friends a person must bring, 4 if not set
 //   WEBINAR_ADMINS           Telegram ids of organisers, comma-separated: /export, /post, /eslatma, /bezak, round videos
 // The database calls this function once a minute with x-webinar-tick (migration …_webinar_tick.sql).
@@ -157,6 +158,7 @@ const bot = createBot({
   need: Number(env('WEBINAR_INVITES') || 4),
   groupId: Number(env('WEBINAR_GROUP_ID')),
   channels: CHANNELS.map(([name]) => name),
+  folder: env('WEBINAR_FOLDER').trim(),
   icons: Object.fromEntries(CHANNELS.filter(([, icon]) => icon)),
   admins: ids(env('WEBINAR_ADMINS')),
 });

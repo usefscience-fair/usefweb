@@ -17,6 +17,7 @@ export interface Person {
   step: 'subscribe' | 'invite' | 'done';
   ref_code: string;
   invited: number; // friends who came by the personal link and subscribed
+  waiting?: number; // came by it too, but do not follow every channel
   invite_link: string | null;
   joined_at?: string | null;
   is_new?: boolean;
@@ -44,6 +45,7 @@ export interface Deps {
   groupId: number;
   channels: string[]; // '@name'
   icons: Record<string, string>; // '@name' → custom emoji with the channel's logo, for its button
+  folder: string; // t.me/addlist/… with the same channels, '' if there is none
   need: number; // friends to invite
   admins: number[];
   sleep?: (ms: number) => Promise<void>;
@@ -60,6 +62,10 @@ const T = {
   circles: (n: number, need: number) => `${'🟠'.repeat(Math.min(n, need))}${'⚪️'.repeat(Math.max(need - n, 0))}  <b>${n} / ${need}</b>`,
   countPlain: (n: number, need: number) => `Invited: ${n} / ${need}. ${need - n} more to go.`,
   counter: (circles: string) => `${circles} friends invited`,
+  waiting: (n: number) => `${n} ${n === 1 ? 'friend' : 'friends'} opened the bot but ${n === 1 ? 'hasn’t' : 'haven’t'} followed all channels yet`,
+  // the daily reminder of step 1
+  fewLeft: (n: number) => `Only ${n} ${n === 1 ? 'channel' : 'channels'} left to follow 👇`,
+  onlyCheck: 'You’ve followed all the channels. Tap the button to continue 👇',
   // the daily reminder: it comes alone, so it says what the friends are for
   remind: (counter: string, n: number, need: number) =>
     `<b>Invite ${need - n} ${n ? 'more ' : ''}${need - n === 1 ? 'friend' : 'friends'}</b> to get the LINK to the Marathon webinars channel.\n\n` +
@@ -78,12 +84,13 @@ const T = {
     'Tap the button, then «Request to Join». You’ll be let in right away.\n\nThe link works only for you.',
   linkLater: '✅ <b>All done!</b>\n\nThe link isn’t ready yet. Send /start in a little while and you’ll get it here.',
   joinButton: 'Join the Marathon channel',
-  checkButton: 'Check my subscriptions',
+  folderButton: 'Follow all in one click',
+  checkButton: '✅ Check my subscriptions', // the mark: old versions of Telegram do not paint buttons
   shareTitle: 'Share this post',
   shareStart: 'Open the bot first',
   takeButton: 'Get my invitation post',
   // right under the post
-  forwardIt: (counter: string) => `☝️ <b>Forward this post above to your friends</b> and get the Link to Marathon’s channel\n\n${counter}`,
+  forwardIt: (counter: string) => `☝️ <b>Forward this post above to your friends</b> and get the Link to “Biggest Admission Marathon” channel\n\n‼️ Your friends must register too and follow all channels to be counted!\n\n${counter}`,
   forwardMore: '☝️ <b>Forward this post to your friends</b>', // the person has the link already
   postButton: 'Join the Marathon',
   muteButton: 'Stop reminders',
@@ -118,6 +125,7 @@ const T = {
   placeNone: 'Matnda havola uchun bo‘sh joyni aniq topa olmadim. <b>Havola qaysi qatordan keyin tursin?</b>',
   placeWhich: '<b>Havola qaysi qatordan keyin tursin?</b>',
   placeButton: 'Havola joyini o‘zgartirish',
+  sourcesHow: '<b>Spiker va hamkorlar uchun havolalar</b>\n/havola deb yozing va ismlarni yuboring, har birini yangi qatordan:\n\n/havola\nAli Valiyev\nZiyo Zukko School',
   reminders: (on: boolean) => `Eslatmalar: <b>${on ? 'yoqilgan' : 'o‘chirilgan'}</b>.\nYoqish: /eslatma_on\nO‘chirish: /eslatma_off`,
 };
 
@@ -137,6 +145,7 @@ export const PROFILE = {
   adminCommands: [
     { command: 'export', description: 'Ro‘yxatni yuklab olish (CSV)' },
     { command: 'post', description: 'Taklifnoma postini almashtirish' },
+    { command: 'havola', description: 'Spiker va hamkorlar uchun havolalar' },
     { command: 'tekshir', description: 'Bot kanallarda adminmi — tekshirish' },
     { command: 'eslatma', description: 'Kunlik eslatmalarni yoqish yoki o‘chirish' },
   ],
@@ -146,6 +155,12 @@ export function normalizeChannel(s: string): string {
   const t = s.trim().replace(/^https?:\/\/t\.me\//i, '').replace(/^@/, '').replace(/\/.*$/, '');
   return '@' + t;
 }
+
+// «Шахзода» → «shahzoda», «O‘g‘iloy» → «ogiloy»: the name in a link
+const CYRILLIC: Record<string, string> = Object.fromEntries(
+  'а=a б=b в=v г=g д=d е=e ё=yo ж=j з=z и=i й=y к=k л=l м=m н=n о=o п=p р=r с=s т=t у=u ф=f х=h ц=ts ч=ch ш=sh щ=sh ъ= ы=i ь= э=e ю=yu я=ya ў=o қ=q ғ=g ҳ=h'
+    .split(' ').map((x) => x.split('=')));
+const latin = (name: string) => [...name.toLowerCase().normalize('NFC')].map((c) => CYRILLIC[c] ?? c).join('').normalize('NFD').replace(/[^a-z0-9]/g, '');
 
 const csvCell = (v: unknown) => {
   const s = v == null ? '' : String(v);
@@ -157,27 +172,29 @@ const isGone = (e: unknown) => e instanceof TgError && (e.code === 403 || (e.cod
 export function createBot(d: Deps) {
   const sleep = d.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const clock = d.clock ?? (() => Date.now());
-  const sendBy = (tg: Tg) => (chat_id: number, text: string, reply_markup?: unknown) =>
-    tg('sendMessage', { chat_id, text, parse_mode: 'HTML', disable_web_page_preview: true, ...(reply_markup ? { reply_markup } : {}) });
+  const sendBy = (tg: Tg) => (chat_id: number, text: string, reply_markup?: unknown, extra = {}) =>
+    tg('sendMessage', { chat_id, text, parse_mode: 'HTML', disable_web_page_preview: true, ...(reply_markup ? { reply_markup } : {}), ...extra });
   const send = sendBy(d.tg);
   const sendOnce = sendBy(d.tgOnce);
   const isAdmin = (id: number) => d.admins.includes(id);
   const refLink = (p: Person) => `https://t.me/${d.username}?start=${p.ref_code}`;
-  const counter = (p: Person) => T.counter(T.circles(p.invited, d.need));
+  const circles = (p: Person) => T.counter(T.circles(p.invited, d.need));
+  // with the reason why some friends are not in it
+  const counter = (p: Person) => circles(p) + (p.waiting ? `\n\n${T.waiting(p.waiting)}` : '');
 
   const checkRow = [{ text: T.checkButton, callback_data: 'check', style: 'success' }];
   const channelRows = (list: string[]) => [...list.map((c) => [{
     text: c, url: `https://t.me/${c.slice(1)}`, ...(d.icons[c] ? { icon_custom_emoji_id: d.icons[c] } : {}),
-  }]), checkRow];
+  }]), ...(d.folder && list.length === d.channels.length ? [[{ text: T.folderButton, url: d.folder, style: 'primary' }]] : []), checkRow];
   const subscribeRows = () => channelRows(d.channels);
   const keyboard = (inline_keyboard: unknown[][]) => ({ inline_keyboard });
   const muteRow = [{ text: T.muteButton, callback_data: 'mute' }];
   const panel = { keyboard: [[{ text: T.newPost, style: 'primary' }]], resize_keyboard: true, is_persistent: true };
 
   // Channels the user is NOT subscribed to. Throws if Telegram refuses to answer (bot not admin, typo).
-  async function missingChannels(userId: number): Promise<string[]> {
+  async function missingChannels(userId: number, tg = d.tg): Promise<string[]> {
     const ok = await Promise.all(d.channels.map(async (chat_id) => {
-      const m = await d.tg('getChatMember', { chat_id, user_id: userId }).catch((e: unknown) => {
+      const m = await tg('getChatMember', { chat_id, user_id: userId }).catch((e: unknown) => {
         // no such account any more, or never seen in the channel: that is an answer, not a failure
         if (e instanceof TgError && e.code === 400 && /user not found|member not found|participant_id_invalid|user_id_invalid/i.test(e.message)) return { status: 'left' };
         throw e;
@@ -204,7 +221,7 @@ export function createBot(d: Deps) {
     const now: Person = await d.rpc('webinar_left', { p_id: p.telegram_id, p_left: left, p_need: d.need });
     return { missing, left: now.step === 'done' ? 0 : left.length, p: now };
   }
-  const tellLeft = (n: number, p: Person) => sendWithPost(p, T.friendsLeft(n, counter(p)));
+  const tellLeft = (n: number, p: Person) => sendWithPost(p, T.friendsLeft(n, circles(p)));
   async function giveLink(p: Person, chatId: number, enough = false) {
     let now;
     try { now = await recheck(p); } catch (e) {
@@ -231,7 +248,9 @@ export function createBot(d: Deps) {
       }
       await d.rpc('webinar_set', { p_id: p.telegram_id, p_patch: { invite_link: link } });
     }
-    return send(chatId, T.done(enough), keyboard([[{ text: T.joinButton, url: link, style: 'primary' }]]));
+    // Not to be forwarded: friends have to earn their own. The link is not revoked after the entry: people find the channel by it again,
+    // and nobody else is let in with it (onJoinRequest).
+    return send(chatId, T.done(enough), keyboard([[{ text: T.joinButton, url: link, style: 'primary' }]]), { protect_content: true });
   }
 
   // The picture is decoration: if it cannot be sent, the text alone must still arrive.
@@ -461,6 +480,19 @@ export function createBot(d: Deps) {
     return send(id, T.postSaved, keyboard([[{ text: T.placeButton, callback_data: 'pm' }]]));
   }
 
+  // «/havola» and names, one per line: a link of its own for each speaker or partner, to see on the dashboard whom they bring.
+  async function sendSources(id: number, text: string) {
+    const names = text.split('\n').map((l) => l.replace(/^\s*(?:\d+\s*[.)]|[-–—•*])\s*/, '').trim()).filter(Boolean).map((l) => [...l].slice(0, 60).join(''));
+    const list: { name: string; code: string }[] = [];
+    for (const name of names) list.push({ name, code: await d.rpc('webinar_source_add', { p_name: name, p_code: latin(name) }) });
+    if (!names.length) list.push(...await d.rpc('webinar_sources_list'));
+    if (!list.length) return send(id, T.sourcesHow);
+    for (let i = 0; i < list.length; i += 20) {
+      await send(id, list.slice(i, i + 20).map((s) => `<b>${esc(s.name)}</b>\nhttps://t.me/${d.username}?start=${s.code}`).join('\n\n'));
+    }
+    if (!names.length) await send(id, T.sourcesHow);
+  }
+
   // Organisers' messages. Returns false if this is an ordinary message.
   async function onAdmin(msg: any, text: string): Promise<boolean> {
     const id: number = msg.from.id;
@@ -478,6 +510,8 @@ export function createBot(d: Deps) {
       await send(id, T.reminders((await d.rpc('webinar_get_settings')).reminders_on));
       return true;
     }
+    const names = text.match(/^\/havola(?:\s+([\s\S]+))?$/);
+    if (names) { await sendSources(id, names[1] ?? ''); return true; }
     if (text === T.newPost || text === '/post') {
       await d.rpc('webinar_draft_save', { p_by: id, p_draft: { wait: true } });
       await send(id, T.postAsk, keyboard([[{ text: T.postSee, callback_data: 'pv' }], [{ text: T.cancel, callback_data: 'px' }]]));
@@ -718,9 +752,20 @@ export function createBot(d: Deps) {
       if (!people.length) break;
       const results = await run(people, (p) => p.step === 'invite'
         ? sendWithPost(p, T.remind(counter(p), p.invited, d.need), [muteRow], sendOnce)
-        : sendOnce(p.telegram_id, T.step1(d.channels.length), keyboard([...subscribeRows(), muteRow])));
+        : remindStep1(p.telegram_id));
       for (const r of results) if (r.blocked) await d.rpc('webinar_set', { p_id: r.telegram_id, p_patch: { blocked: true } });
     }
+  }
+
+  // Only the channels that are left. If Telegram cannot tell, all of them; if it asks to wait, tick() repeats it later.
+  async function remindStep1(id: number) {
+    const missing = await missingChannels(id, d.tgOnce).catch((e: unknown) => {
+      if (e instanceof TgError && e.code === 429) throw e;
+      console.error('reminder without a check', e);
+      return d.channels;
+    });
+    const text = !missing.length ? T.onlyCheck : missing.length < d.channels.length ? T.fewLeft(missing.length) : T.step1(missing.length);
+    return sendOnce(id, text, keyboard([...channelRows(missing), muteRow]));
   }
 
   async function handle(update: any) {

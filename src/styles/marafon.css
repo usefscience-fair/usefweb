@@ -53,7 +53,7 @@
 .split-bar { display: flex; gap: 2px; height: 20px; border-radius: 4px; overflow: hidden; background: var(--track); }
 .split-bar i { min-width: 3px; }
 .split-bar i.is-hover { filter: brightness(.93); }
-.c-key { background: var(--key); } .c-rest { background: var(--rest); }
+.c-key { background: var(--key); } .c-rest { background: var(--rest); } .c-src { background: var(--ink); }
 .keys { margin-top: 16px; }
 .keys li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto 56px; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 15px; }
 .keys li:first-child { border-top: 0; }
@@ -88,6 +88,7 @@
 .plain th, .plain td { padding: 7px 12px 7px 0; border-bottom: 1px solid var(--line); text-align: right; font-weight: 400; }
 .plain thead th { color: var(--muted); font-size: 13px; }
 .plain th:first-child { text-align: left; }
+.plain--names tbody th { min-width: 96px; overflow-wrap: anywhere; }
 
 /* the ten */
 .top li { display: grid; grid-template-columns: minmax(120px, 240px) minmax(0, 1fr) 48px; align-items: center; gap: 16px; padding: 5px 0; font-size: 15px; }
